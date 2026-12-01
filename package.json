@@ -1,0 +1,36 @@
+{
+  "name": "transcom-erp",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@11.13.0",
+  "engines": {
+    "node": "^24.0.0",
+    "npm": "^11.0.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names web,api \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm run dev --workspace @transcom/web",
+    "dev:api": "npm run dev --workspace @transcom/api",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspace @transcom/api",
+    "test:e2e": "npm run test:e2e --workspace @transcom/web",
+    "db:generate": "npm run db:generate --workspace @transcom/api",
+    "db:validate": "npm run db:validate --workspace @transcom/api"
+  },
+  "devDependencies": {
+    "concurrently": "10.0.7",
+    "prettier": "3.10.1"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  }
+}

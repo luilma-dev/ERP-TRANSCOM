@@ -1,0 +1,40 @@
+name: Verificação do monorepo
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      AUTH_MFA_KEY: '9ca37ecef92324db0a74531baf4d665ff94cd3acd940cb7aeefa5effa01a663b'
+      IDENTITY_TEST_PASSWORD: 'Senha ficticia apenas para CI'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run db:validate
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait
+      - run: npm run db:migrate --workspace @transcom/api
+      - run: npm run auth:bootstrap --workspace @transcom/api
+        env:
+          BOOTSTRAP_ADMIN_LOGIN: admin-fixture
+          BOOTSTRAP_ADMIN_NAME: Administrador de teste
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ env.IDENTITY_TEST_PASSWORD }}
+      - run: npm run test:e2e
+      - if: always()
+        run: docker compose down --volumes

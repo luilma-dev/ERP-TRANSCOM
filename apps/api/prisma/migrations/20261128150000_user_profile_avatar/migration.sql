@@ -1,0 +1,8 @@
+BEGIN;
+
+ALTER TABLE "User"
+  ADD COLUMN "avatar" BYTEA,
+  ADD COLUMN "avatarMime" TEXT,
+  ADD COLUMN "avatarVersion" INTEGER NOT NULL DEFAULT 0;
+
+COMMIT;

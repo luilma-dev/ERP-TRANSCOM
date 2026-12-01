@@ -1,0 +1,175 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String       @id @default(uuid()) @db.Uuid
+  login         String       @unique
+  name          String
+  passwordHash  String
+  active        Boolean      @default(true)
+  version       Int          @default(0)
+  mfaSecret     String?
+  lastMfaStep   Int?
+  avatar        Bytes?
+  avatarMime    String?
+  avatarVersion Int          @default(0)
+  roles         UserRole[]
+  sessions      Session[]
+  auditEvents   AuditEvent[]
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+}
+
+model Role {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @unique
+  permissions Permission[]
+  users       UserRole[]
+  system      Boolean    @default(false)
+}
+
+enum Permission {
+  USERS_READ
+  USERS_WRITE
+  ROLES_READ
+  ROLES_WRITE
+  AUDIT_READ
+  CATALOGS_READ
+  CATALOGS_WRITE
+  FINANCE_READ
+  FINANCE_WRITE
+  FINANCE_PAYMENTS_WRITE
+  FINANCE_REVERSAL_WRITE
+  FINANCE_CANCEL_WRITE
+  FINANCE_REPORTS_READ
+  FINANCE_REPORTS_EXPORT
+}
+
+enum FinancialAccountKind {
+  BANK
+  CASH
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+enum SessionPhase {
+  ENROLL
+  MFA
+  ACTIVE
+}
+
+model Session {
+  id          String       @id @db.Char(64)
+  userId      String       @db.Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phase       SessionPhase
+  enrollment  String?
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime     @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AccessAttempt {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  resource   String
+  resourceId String?
+  reason     String?
+  changes    Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt, id])
+  @@index([actorId])
+}
+
+model Supplier {
+  id          String   @id @default(uuid()) @db.Uuid
+  displayName String
+  legalName   String?
+  taxId       String?  @unique
+  notes       String?
+  active      Boolean  @default(true)
+  version     Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([active, displayName])
+}
+
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String
+  parentId  String?    @db.Uuid
+  parent    Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryHierarchy")
+  active    Boolean    @default(true)
+  version   Int        @default(0)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([parentId])
+  @@index([active, name])
+}
+
+model FinancialAccount {
+  id          String               @id @default(uuid()) @db.Uuid
+  label       String
+  kind        FinancialAccountKind
+  bankName    String?
+  accountCode String?
+  active      Boolean              @default(true)
+  version     Int                  @default(0)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([active, kind, label])
+}
+
+model PaymentMethod {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  active    Boolean  @default(true)
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([active, name])
+}
+
+model Vehicle {
+  id        String   @id @default(uuid()) @db.Uuid
+  plate     String   @unique
+  label     String?
+  active    Boolean  @default(true)
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([active, plate])
+}
