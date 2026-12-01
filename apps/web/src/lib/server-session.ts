@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import type { Account } from '@/lib/identity';
 
-const apiOrigin = process.env.API_ORIGIN ?? 'http://127.0.0.1:3001';
+const apiOrigin = process.env.API_ORIGIN?.trim() || 'http://127.0.0.1:3001';
 
 /** Fetches the active ERP session account on the server, if present. */
 export async function getServerSessionAccount(): Promise<Account | null> {

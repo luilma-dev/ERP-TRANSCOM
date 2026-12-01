@@ -20,14 +20,17 @@ export function readApiEnvironment(env: NodeJS.ProcessEnv = process.env) {
     throw new Error('DATABASE_URL deve apontar para um banco PostgreSQL.');
   }
 
-  const port = Number(env.API_PORT ?? 3001);
+  const rawPort = env.API_PORT ?? env.PORT;
+  const port = Number(rawPort ?? 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error('API_PORT deve ser um número inteiro entre 1 e 65535.');
   }
 
+  const defaultHost = env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1';
+
   return {
     databaseUrl: databaseUrl.href,
-    host: env.API_HOST?.trim() || '127.0.0.1',
+    host: env.API_HOST?.trim() || defaultHost,
     port,
   };
 }

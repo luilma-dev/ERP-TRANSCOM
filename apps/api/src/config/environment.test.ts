@@ -22,6 +22,16 @@ describe('configuração da API', () => {
     ).toMatchObject({ host: '0.0.0.0', port: 3101 });
   });
 
+  it('usa PORT da plataforma e 0.0.0.0 em produção quando API_* não é informado', () => {
+    expect(
+      readApiEnvironment({
+        DATABASE_URL: databaseUrl,
+        NODE_ENV: 'production',
+        PORT: '8080',
+      }),
+    ).toMatchObject({ host: '0.0.0.0', port: 8080 });
+  });
+
   it.each([
     undefined,
     'inválida',
