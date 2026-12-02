@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   ArrowLeftIcon,
-  InfoIcon,
   LockKeyIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react';
@@ -24,7 +23,6 @@ import { canSeeGroup, findRouteMeta } from '@/lib/navigation';
 
 export function ModulePlaceholder() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { account } = useAppShell();
 
   const meta = findRouteMeta(pathname);
@@ -60,8 +58,6 @@ export function ModulePlaceholder() {
     };
   }, [groupId, isAccountPage, meta]);
 
-  const verifying =
-    !isAccountPage && Boolean(meta) && verified?.group !== groupId;
   const serverError = verified?.group === groupId ? verified.error : '';
 
   if (!meta) {
@@ -169,60 +165,13 @@ export function ModulePlaceholder() {
     );
   }
 
-  const activeFilters = [...searchParams.entries()];
-
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {meta.item.label}
-            </h1>
-            <Badge variant="secondary">Indisponível nesta etapa</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Módulo {meta.group.label} · {meta.item.phaseNote}
-          </p>
-        </div>
-        <Link href="/">
-          <Button variant="outline">
-            <ArrowLeftIcon size={15} aria-hidden="true" />
-            Voltar à Visão geral
-          </Button>
-        </Link>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          {meta.item.label}
+        </h1>
       </div>
-
-      {activeFilters.length > 0 && (
-        <Card size="sm">
-          <CardContent className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Filtros aplicados na navegação:
-            </span>
-            {activeFilters.map(([key, value]) => (
-              <Badge key={`${key}-${value}`} variant="outline">
-                {key}: {value}
-              </Badge>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader className="flex flex-row items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-muted text-muted-foreground">
-            <InfoIcon size={20} weight="duotone" aria-hidden="true" />
-          </span>
-          <div className="grid gap-1">
-            <CardTitle>Estrutura preparada para implementação futura</CardTitle>
-            <CardDescription>
-              {verifying
-                ? 'Verificando permissões no servidor...'
-                : 'A navegação e a verificação de acesso já estão ativas para esta rota; as funcionalidades completas deste módulo entrarão nas próximas etapas aprovadas.'}
-            </CardDescription>
-          </div>
-        </CardHeader>
-      </Card>
     </div>
   );
 }

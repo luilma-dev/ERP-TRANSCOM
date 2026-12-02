@@ -1,6 +1,13 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import {
   ArrowsClockwiseIcon,
@@ -155,6 +162,13 @@ export function ExpenseImportDialog({
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<
+    Partial<Record<PreviewFilter, HTMLButtonElement | null>>
+  >({});
+  const tabIndicatorRef = useRef<HTMLSpanElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const deferredFilter = useDeferredValue(filterMode);
 
   const selectedBlock = useMemo(
     () =>
@@ -309,13 +323,55 @@ export function ExpenseImportDialog({
   );
 
   const visibleRows =
-    filterMode === 'ready'
+    deferredFilter === 'ready'
       ? readyRows
-      : filterMode === 'alerts'
+      : deferredFilter === 'alerts'
         ? alertRows
-        : filterMode === 'ignored'
+        : deferredFilter === 'ignored'
           ? ignoredRows
           : blockRows;
+
+  useLayoutEffect(() => {
+    const indicator = tabIndicatorRef.current;
+    const container = tablistRef.current;
+    const activeButton = tabRefs.current[filterMode];
+    if (!indicator || !container || !activeButton) return;
+
+    const placeIndicator = () => {
+      indicator.style.width = `${activeButton.offsetWidth}px`;
+      indicator.style.height = `${activeButton.offsetHeight}px`;
+      indicator.style.transform = `translate3d(${activeButton.offsetLeft}px, ${activeButton.offsetTop}px, 0)`;
+      indicator.style.opacity = '1';
+    };
+
+    if (!indicator.dataset.ready) {
+      indicator.style.transition = 'none';
+      placeIndicator();
+      void indicator.offsetWidth;
+      indicator.style.transition = '';
+      indicator.dataset.ready = 'true';
+    } else {
+      placeIndicator();
+    }
+
+    const observer = new ResizeObserver(placeIndicator);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [
+    filterMode,
+    selectedBlock?.blockId,
+    duplicatePrompt,
+    readyRows.length,
+    alertRows.length,
+    ignoredRows.length,
+    blockRows.length,
+  ]);
+
+  useEffect(() => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+    }
+  }, [deferredFilter, selectedBlock?.blockId]);
 
   const selectableVisible = visibleRows.filter((r) => r.amountCents > 0);
   const allVisibleSelected =
@@ -638,10 +694,16 @@ export function ExpenseImportDialog({
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
                       <div
+                        ref={tablistRef}
                         role="tablist"
                         aria-label="Filtrar linhas da planilha"
-                        className="flex flex-wrap items-center gap-1.5"
+                        className="relative flex flex-wrap items-center gap-1 rounded-2xl bg-muted/60 p-1 sm:rounded-full"
                       >
+                        <span
+                          ref={tabIndicatorRef}
+                          aria-hidden="true"
+                          className="luma-tab-indicator pointer-events-none absolute top-0 left-0 z-0 rounded-full bg-primary opacity-0 shadow-2xs"
+                        />
                         {(
                           [
                             {
@@ -674,15 +736,18 @@ export function ExpenseImportDialog({
                           return (
                             <button
                               key={mode}
+                              ref={(el) => {
+                                tabRefs.current[mode] = el;
+                              }}
                               type="button"
                               role="tab"
                               aria-selected={active}
                               onClick={() => setFilterMode(mode)}
                               className={cn(
-                                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-95',
+                                'relative z-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[color,transform] duration-150 active:scale-95',
                                 active
-                                  ? 'bg-primary text-primary-foreground'
-                                  : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                                  ? 'text-primary-foreground'
+                                  : 'text-muted-foreground hover:text-foreground',
                               )}
                             >
                               <Icon
@@ -693,9 +758,9 @@ export function ExpenseImportDialog({
                               <span>{label}</span>
                               <span
                                 className={cn(
-                                  'tabular-nums',
+                                  'tabular-nums transition-colors duration-150',
                                   active
-                                    ? 'text-primary-foreground/80'
+                                    ? 'text-primary-foreground/85'
                                     : 'text-muted-foreground/80',
                                 )}
                               >
@@ -763,7 +828,10 @@ export function ExpenseImportDialog({
                       </div>
                     </div>
 
-                    <div className="min-h-0 flex-1 overflow-auto">
+                    <div
+                      ref={tableScrollRef}
+                      className="min-h-0 flex-1 overflow-auto"
+                    >
                       <table className="w-full border-collapse text-left text-sm">
                         <thead className="luma-table-head sticky top-0 z-10 border-b border-border/80 text-[13px] font-medium text-foreground/75">
                           <tr>
@@ -821,9 +889,12 @@ export function ExpenseImportDialog({
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-border/60">
+                        <tbody
+                          key={`${selectedBlock.blockId}-${deferredFilter}`}
+                          className="divide-y divide-border/60"
+                        >
                           {visibleRows.length === 0 ? (
-                            <tr>
+                            <tr className="luma-row-enter">
                               <td
                                 colSpan={8}
                                 className="px-5 py-12 text-center text-sm text-muted-foreground"
@@ -832,7 +903,7 @@ export function ExpenseImportDialog({
                               </td>
                             </tr>
                           ) : (
-                            visibleRows.map((row) => {
+                            visibleRows.map((row, rowIndex) => {
                               const effectiveMethod =
                                 row.institution === 'dinheiro'
                                   ? 'Dinheiro em espécie'
@@ -846,8 +917,13 @@ export function ExpenseImportDialog({
                               return (
                                 <tr
                                   key={row.rowKey}
+                                  style={
+                                    rowIndex < 14
+                                      ? { animationDelay: `${rowIndex * 14}ms` }
+                                      : undefined
+                                  }
                                   className={cn(
-                                    'transition-colors hover:bg-muted/30',
+                                    'luma-row-enter transition-colors duration-150 hover:bg-muted/30',
                                     !row.include && 'opacity-55',
                                   )}
                                 >

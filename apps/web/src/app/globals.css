@@ -211,9 +211,8 @@
 
   .luma-dialog-popup {
     transition:
-      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
     box-shadow:
       0 20px 25px -5px rgb(0 0 0 / 0.1),
       0 8px 10px -6px rgb(0 0 0 / 0.1),
@@ -238,7 +237,18 @@
   }
 
   .luma-panel-enter {
-    animation: luma-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: luma-panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .luma-row-enter {
+    animation: luma-row-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .luma-tab-indicator {
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .luma-popover-enter {
@@ -298,6 +308,28 @@
   .luma-toast-icon-pop {
     animation: luma-toast-icon-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) 100ms
       both;
+  }
+
+  .luma-login-orb-a {
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--primary) 16%, transparent),
+      color-mix(in oklab, var(--chart-2) 7%, transparent) 54%,
+      transparent 100%
+    );
+    animation: luma-orb-drift-a 16s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .luma-login-orb-b {
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--chart-1) 20%, transparent),
+      color-mix(in oklab, var(--primary) 6%, transparent) 56%,
+      transparent 100%
+    );
+    animation: luma-orb-drift-b 22s ease-in-out infinite;
+    will-change: transform;
   }
 }
 
@@ -364,6 +396,17 @@
   }
 }
 
+@keyframes luma-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes luma-popover-in {
   from {
     opacity: 0;
@@ -419,9 +462,36 @@
   }
 }
 
+@keyframes luma-orb-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(-22%, 24%, 0) scale(1.1);
+  }
+  66% {
+    transform: translate3d(-10%, 42%, 0) scale(0.96);
+  }
+}
+
+@keyframes luma-orb-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  38% {
+    transform: translate3d(26%, -22%, 0) scale(1.12);
+  }
+  72% {
+    transform: translate3d(12%, -34%, 0) scale(0.95);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .luma-page-enter,
   .luma-panel-enter,
+  .luma-row-enter,
   .luma-popover-enter,
   .luma-popover-enter-up,
   .luma-drawer-enter,
@@ -429,12 +499,15 @@
   .luma-check-pop,
   .luma-toast-enter,
   .luma-toast-exit,
-  .luma-toast-icon-pop {
+  .luma-toast-icon-pop,
+  .luma-login-orb-a,
+  .luma-login-orb-b {
     animation: none;
   }
 
   .luma-dialog-popup,
-  .luma-dialog-backdrop {
+  .luma-dialog-backdrop,
+  .luma-tab-indicator {
     transition: none;
   }
 }

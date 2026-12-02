@@ -46,7 +46,11 @@ export default function SignIn() {
       <aside className="luma-panel-enter relative hidden flex-col justify-between overflow-hidden rounded-4xl bg-sidebar p-9 text-sidebar-foreground lg:flex xl:p-11">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 -right-24 size-96 rounded-full bg-primary/8 blur-3xl"
+          className="luma-login-orb-a pointer-events-none absolute -top-32 -right-28 size-120 rounded-full blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="luma-login-orb-b pointer-events-none absolute -bottom-36 -left-24 size-112 rounded-full blur-2xl"
         />
 
         <div className="relative z-1">

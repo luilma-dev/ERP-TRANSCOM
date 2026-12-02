@@ -67,9 +67,6 @@ test('autentica, exibe sidebar com os 6 menus, dashboard vazio e saída', async 
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await expect(
-    page.getByText('Nenhum conteúdo exibido nesta etapa'),
-  ).toBeVisible();
 
   await page.getByRole('link', { name: 'Despesas' }).first().click();
   await expect(page).toHaveURL(/\/financeiro\/despesas/);

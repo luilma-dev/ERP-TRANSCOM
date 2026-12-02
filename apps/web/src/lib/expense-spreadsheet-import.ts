@@ -616,13 +616,31 @@ function finalizeBlockSummary(block: ParsedQuinzenaBlock): ParsedQuinzenaBlock {
       (block.half && block.half !== resolvedHalf)),
   );
 
-  // Marca linhas dentro do bloco cujo ano difere do ano dominante da quinzena
-  if (resolvedYear) {
-    for (const row of block.rows) {
-      if (!row.dueDate) continue;
-      const rowYear = Number.parseInt(row.dueDate.slice(0, 4), 10);
-      if (rowYear !== resolvedYear) {
-        const msg = `Ano ${rowYear} difere da quinzena (${resolvedYear})`;
+  // Marca linhas dentro do bloco cujo ano ou mês diferem da quinzena dominante
+  for (const row of block.rows) {
+    if (!row.dueDate) continue;
+    const parts = row.dueDate.split('-');
+    if (parts.length !== 3) continue;
+    const rowYear = Number.parseInt(parts[0], 10);
+    const rowMonth = Number.parseInt(parts[1], 10);
+
+    if (resolvedYear && rowYear !== resolvedYear) {
+      const msg = `Ano ${rowYear} difere da quinzena (${resolvedYear})`;
+      if (!row.alerts.includes(msg)) {
+        row.alerts.push(msg);
+      }
+    }
+
+    if (
+      resolvedMonth &&
+      rowMonth >= 1 &&
+      rowMonth <= 12 &&
+      rowMonth !== resolvedMonth
+    ) {
+      const rowMonthName = MONTH_NAMES[rowMonth - 1];
+      const expectedMonthName = MONTH_NAMES[resolvedMonth - 1];
+      if (rowMonthName && expectedMonthName) {
+        const msg = `Vencimento em ${rowMonthName} difere da quinzena (${expectedMonthName})`;
         if (!row.alerts.includes(msg)) {
           row.alerts.push(msg);
         }
