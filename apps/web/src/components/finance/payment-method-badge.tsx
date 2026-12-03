@@ -1,8 +1,9 @@
 import Image from 'next/image';
-import { MoneyIcon } from '@phosphor-icons/react';
+import { BankIcon, MoneyIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export type PaymentInstitutionKey =
+  | 'a_definir'
   | 'dinheiro'
   | 'banco_do_brasil'
   | 'bradesco'
@@ -18,6 +19,9 @@ type InstitutionMeta = {
 };
 
 export const institutions: Record<PaymentInstitutionKey, InstitutionMeta> = {
+  a_definir: {
+    label: 'A definir',
+  },
   dinheiro: {
     label: 'Dinheiro em espécie',
   },
@@ -62,9 +66,11 @@ export const institutions: Record<PaymentInstitutionKey, InstitutionMeta> = {
 export function InstitutionIcon({
   institution,
   size = 'md',
+  className,
 }: {
   institution: PaymentInstitutionKey;
   size?: 'sm' | 'md';
+  className?: string;
 }) {
   const meta = institutions[institution];
   const slotSize = size === 'sm' ? 'size-6' : 'size-7';
@@ -127,6 +133,24 @@ export function InstitutionIcon({
     );
   }
 
+  if (institution === 'a_definir') {
+    return (
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center text-muted-foreground/75',
+          slotSize,
+          className,
+        )}
+      >
+        <BankIcon
+          size={size === 'sm' ? 16 : 19}
+          weight="duotone"
+          aria-hidden="true"
+        />
+      </span>
+    );
+  }
+
   return (
     <span
       className={cn(
@@ -163,17 +187,33 @@ export function PaymentMethodBadge({
   method?: string;
 }) {
   const meta = institutions[institution];
+  const isUndefinedAccount = institution === 'a_definir';
+  const primaryLabel = isUndefinedAccount && method ? method : meta.label;
+  const secondaryLabel = isUndefinedAccount
+    ? method
+      ? 'Conta a definir'
+      : undefined
+    : method;
 
   return (
     <div className="inline-flex items-center gap-2.5 whitespace-nowrap">
       <InstitutionIcon institution={institution} size="md" />
 
       <div className="flex flex-col items-start leading-tight">
-        <span className="text-[13px] font-medium text-foreground">
-          {meta.label}
+        <span
+          className={cn(
+            'text-[13px] font-medium',
+            isUndefinedAccount && !method
+              ? 'text-muted-foreground'
+              : 'text-foreground',
+          )}
+        >
+          {primaryLabel}
         </span>
-        {method ? (
-          <span className="text-xs text-muted-foreground">{method}</span>
+        {secondaryLabel ? (
+          <span className="text-xs text-muted-foreground/85">
+            {secondaryLabel}
+          </span>
         ) : null}
       </div>
     </div>

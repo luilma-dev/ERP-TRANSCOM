@@ -29,6 +29,9 @@ export type ExpenseDraft = {
   installment: string;
   description: string;
   details: string;
+  plate?: string;
+  supplier?: string;
+  category?: string;
   status: 'PAGO' | 'EM_ABERTO';
   institution: PaymentInstitutionKey;
   paymentMethod: string;
@@ -735,7 +738,12 @@ function ExpenseFormBody({
     }
   }
 
-  const institutionSelectOptions = institutionKeys.map((key) => ({
+  const selectableInstitutionKeys =
+    form.institution === 'a_definir'
+      ? (['a_definir', ...institutionKeys] as PaymentInstitutionKey[])
+      : institutionKeys;
+
+  const institutionSelectOptions = selectableInstitutionKeys.map((key) => ({
     value: key,
     label: institutions[key].label,
     icon: <InstitutionIcon institution={key} size="md" />,

@@ -32,7 +32,7 @@ function StatusChipIcon({ variant }: { variant: StatusChipVariant }) {
             r="6"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.4"
+            strokeWidth="1.6"
           />
           <path d="M8 3.75a4.25 4.25 0 0 1 0 8.5Z" fill="currentColor" />
         </>
@@ -82,8 +82,8 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-md text-[13px] font-medium whitespace-nowrap select-none',
-        label ? 'h-7 gap-1.5 px-2.5' : 'size-7',
+        'inline-flex items-center justify-center rounded-full text-xs font-medium whitespace-nowrap transition-colors duration-200 select-none motion-reduce:transition-none',
+        label ? 'h-7 gap-1.5 px-3' : 'size-7',
         variantClasses[variant],
         className,
       )}

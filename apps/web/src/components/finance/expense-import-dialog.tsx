@@ -1,17 +1,11 @@
 'use client';
 
-import {
-  useDeferredValue,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import {
   ArrowsClockwiseIcon,
   ArrowsLeftRightIcon,
+  BankIcon,
   BarcodeIcon,
   CalendarBlankIcon,
   CheckCircleIcon,
@@ -115,12 +109,134 @@ function getPaymentMethodIcon(method: string) {
   }
 }
 
+const importInstitutionKeys: PaymentInstitutionKey[] = [
+  ...institutionKeys,
+  'a_definir',
+];
+
 const institutionSelectOptions: CustomSelectOption<PaymentInstitutionKey>[] =
-  institutionKeys.map((key) => ({
+  importInstitutionKeys.map((key) => ({
     value: key,
     label: institutions[key].label,
     icon: <InstitutionIcon institution={key} size="sm" />,
+    triggerContent:
+      key === 'a_definir' ? (
+        <span className="inline-flex items-center justify-center gap-1.5 leading-none">
+          <BankIcon
+            size={14}
+            weight="fill"
+            className="shrink-0"
+            aria-hidden="true"
+          />
+          <span className="leading-none">?</span>
+        </span>
+      ) : undefined,
   }));
+
+function isImportRowComplete(row: ParsedImportRow) {
+  return (
+    !row.skipReason &&
+    row.amountCents > 0 &&
+    Boolean(row.dueDate) &&
+    row.institution !== 'a_definir' &&
+    row.alerts.length === 0
+  );
+}
+
+/**
+ * Normalizes spreadsheet supplier and category labels in crisp uppercase
+ * and formats slash-separated categories with balanced spacing.
+ */
+function formatImportMetaLabel(
+  value: string,
+  kind: 'supplier' | 'category',
+): string {
+  const normalized = value.trim().replace(/\s+/g, ' ');
+  if (!normalized) return '';
+
+  if (kind === 'category') {
+    return normalized
+      .split('/')
+      .map((part) => part.trim().toLocaleUpperCase('pt-BR'))
+      .filter(Boolean)
+      .join(' / ');
+  }
+
+  return normalized.toLocaleUpperCase('pt-BR');
+}
+
+const MISSING_ACCOUNT_ALERTS = new Set([
+  'Sem conta financeira — definir banco',
+  'Conta associada pela seção — Em aberto (revisar)',
+  'Marcado como Em aberto — definir conta financeira',
+]);
+
+type AlertSummaryItem = {
+  key: string;
+  count: number;
+  text: string;
+  kind: 'missing-bank' | 'missing-date' | 'extra';
+};
+
+function buildAlertSummaryItems(
+  alertRows: ParsedImportRow[],
+): AlertSummaryItem[] {
+  const items: AlertSummaryItem[] = [];
+
+  const missingBankCount = alertRows.filter(
+    (r) => r.institution === 'a_definir',
+  ).length;
+  if (missingBankCount > 0) {
+    items.push({
+      key: 'missing-bank',
+      count: missingBankCount,
+      text: 'sem conta financeira',
+      kind: 'missing-bank',
+    });
+  }
+
+  const missingDateCount = alertRows.filter((r) => !r.dueDate).length;
+  if (missingDateCount > 0) {
+    items.push({
+      key: 'missing-date',
+      count: missingDateCount,
+      text: 'sem data de vencimento',
+      kind: 'missing-date',
+    });
+  }
+
+  const extraCounts = new Map<string, number>();
+  for (const row of alertRows) {
+    for (const alert of row.alerts) {
+      if (MISSING_ACCOUNT_ALERTS.has(alert)) continue;
+      extraCounts.set(alert, (extraCounts.get(alert) ?? 0) + 1);
+    }
+  }
+  for (const [alertText, count] of extraCounts) {
+    items.push({
+      key: `extra-${alertText}`,
+      count,
+      text: alertText,
+      kind: 'extra',
+    });
+  }
+
+  return items;
+}
+
+function buildIgnoredSummaryItems(ignoredRows: ParsedImportRow[]) {
+  const reasonCounts = new Map<string, number>();
+  for (const row of ignoredRows) {
+    const reason =
+      row.skipReason ||
+      (row.amountCents <= 0 ? 'Valor em branco ou zero' : 'Linha ignorada');
+    reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+  }
+  return Array.from(reasonCounts.entries()).map(([reason, count]) => ({
+    reason,
+    count,
+  }));
+}
 
 const paymentMethodSelectOptions: CustomSelectOption<string>[] =
   paymentMethodOptions.map((method) => ({
@@ -162,11 +278,6 @@ export function ExpenseImportDialog({
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const tablistRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<
-    Partial<Record<PreviewFilter, HTMLButtonElement | null>>
-  >({});
-  const tabIndicatorRef = useRef<HTMLSpanElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const deferredFilter = useDeferredValue(filterMode);
 
@@ -202,6 +313,22 @@ export function ExpenseImportDialog({
     fileInputRef.current.click();
   }
 
+  function getDefaultFilterForBlock(block: ParsedQuinzenaBlock): PreviewFilter {
+    if (block.rows.some(isImportRowComplete)) return 'ready';
+    if (block.rows.some((r) => !r.skipReason && r.amountCents > 0)) {
+      return 'alerts';
+    }
+    return 'ignored';
+  }
+
+  function handleSelectBlock(blockId: string) {
+    setSelectedBlockId(blockId);
+    const chosen = blocks.find((b) => b.blockId === blockId);
+    if (chosen) {
+      setFilterMode(getDefaultFilterForBlock(chosen));
+    }
+  }
+
   function loadSpreadsheetContent(text: string, sourceLabel: string) {
     setError('');
     const yearMatch = /\b(20\d{2})\b/.exec(sourceLabel);
@@ -220,9 +347,13 @@ export function ExpenseImportDialog({
     setFileName(sourceLabel);
     setBlocks(parsed);
     const firstWithValid =
-      parsed.find((b) => b.rows.some((r) => r.include)) ?? parsed[0];
+      parsed.find((b) => b.rows.some(isImportRowComplete)) ??
+      parsed.find((b) =>
+        b.rows.some((r) => !r.skipReason && r.amountCents > 0),
+      ) ??
+      parsed[0];
     setSelectedBlockId(firstWithValid.blockId);
-    setFilterMode('ready');
+    setFilterMode(getDefaultFilterForBlock(firstWithValid));
     const hasDuplicates = firstWithValid.rows.some(
       (r) => !r.skipReason && r.amountCents > 0 && r.isDuplicateWarning,
     );
@@ -303,12 +434,16 @@ export function ExpenseImportDialog({
 
   const blockRows = selectedBlock?.rows ?? [];
   const includedRows = blockRows.filter((r) => r.include && r.amountCents > 0);
-  const readyRows = blockRows.filter((r) => !r.skipReason && r.amountCents > 0);
-  const duplicateRows = readyRows.filter((r) => r.isDuplicateWarning);
+  const validRows = blockRows.filter((r) => !r.skipReason && r.amountCents > 0);
+  const readyRows = validRows.filter(isImportRowComplete);
+  const alertRows = validRows.filter((r) => !isImportRowComplete(r));
+  const duplicateRows = validRows.filter((r) => r.isDuplicateWarning);
   const ignoredRows = blockRows.filter(
     (r) => Boolean(r.skipReason) || r.amountCents <= 0,
   );
-  const alertRows = readyRows.filter((r) => r.alerts.length > 0 || !r.dueDate);
+
+  const alertSummaryItems = buildAlertSummaryItems(alertRows);
+  const ignoredSummaryItems = buildIgnoredSummaryItems(ignoredRows);
   const mismatchYearCount = blockRows.filter(
     (r) =>
       r.include &&
@@ -330,42 +465,6 @@ export function ExpenseImportDialog({
         : deferredFilter === 'ignored'
           ? ignoredRows
           : blockRows;
-
-  useLayoutEffect(() => {
-    const indicator = tabIndicatorRef.current;
-    const container = tablistRef.current;
-    const activeButton = tabRefs.current[filterMode];
-    if (!indicator || !container || !activeButton) return;
-
-    const placeIndicator = () => {
-      indicator.style.width = `${activeButton.offsetWidth}px`;
-      indicator.style.height = `${activeButton.offsetHeight}px`;
-      indicator.style.transform = `translate3d(${activeButton.offsetLeft}px, ${activeButton.offsetTop}px, 0)`;
-      indicator.style.opacity = '1';
-    };
-
-    if (!indicator.dataset.ready) {
-      indicator.style.transition = 'none';
-      placeIndicator();
-      void indicator.offsetWidth;
-      indicator.style.transition = '';
-      indicator.dataset.ready = 'true';
-    } else {
-      placeIndicator();
-    }
-
-    const observer = new ResizeObserver(placeIndicator);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [
-    filterMode,
-    selectedBlock?.blockId,
-    duplicatePrompt,
-    readyRows.length,
-    alertRows.length,
-    ignoredRows.length,
-    blockRows.length,
-  ]);
 
   useEffect(() => {
     if (tableScrollRef.current) {
@@ -420,6 +519,9 @@ export function ExpenseImportDialog({
         installment: row.installment,
         description: row.description,
         details: row.details,
+        plate: row.plate || undefined,
+        supplier: row.supplier || undefined,
+        category: row.category || undefined,
         status: row.status,
         institution: row.institution,
         paymentMethod: method,
@@ -462,7 +564,7 @@ export function ExpenseImportDialog({
             className={cn(
               'luma-dialog-popup relative mx-auto my-auto flex w-full flex-col overflow-hidden rounded-4xl bg-card outline-none',
               selectedBlock && !duplicatePrompt
-                ? 'h-[min(90dvh,780px)] max-w-6xl'
+                ? 'h-[min(90dvh,780px)] max-w-7xl'
                 : 'max-h-[90dvh] max-w-md',
               isDragging && 'ring-2 ring-primary/40',
             )}
@@ -475,17 +577,19 @@ export function ExpenseImportDialog({
               className="hidden"
             />
 
-            {/* Cabeçalho unificado com seleção e troca de arquivo */}
+            {/* Cabeçalho unificado */}
             <div
               className={cn(
                 'flex items-center justify-between gap-3 pt-5 pb-3',
-                selectedBlock && !duplicatePrompt ? 'px-7' : 'px-6',
+                selectedBlock && !duplicatePrompt
+                  ? 'border-b border-border/60 px-7'
+                  : 'px-6',
               )}
             >
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
                 <Dialog.Title className="shrink-0 text-lg font-semibold tracking-tight text-foreground">
                   {selectedBlock && duplicatePrompt
-                    ? duplicateRows.length === readyRows.length
+                    ? duplicateRows.length === validRows.length
                       ? 'Planilha já importada'
                       : 'Despesas já listadas'
                     : 'Importar planilha'}
@@ -493,48 +597,45 @@ export function ExpenseImportDialog({
                 {fileName && !duplicatePrompt && (
                   <span
                     title={fileName}
-                    className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-full bg-muted/65 pr-1.5 pl-3 text-xs font-medium text-foreground sm:max-w-xl"
+                    className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-muted/60 pr-1.5 pl-2.5 text-xs font-medium text-muted-foreground sm:max-w-lg"
                   >
                     <FileCsvIcon
-                      size={16}
+                      size={14}
                       weight="duotone"
                       aria-hidden="true"
                       className="shrink-0 text-primary"
                     />
-                    <span className="truncate">{fileName}</span>
+                    <span className="truncate text-foreground/85">
+                      {fileName}
+                    </span>
                     <button
                       type="button"
                       onClick={clearSpreadsheet}
                       aria-label="Remover CSV selecionado"
                       title="Remover planilha"
-                      className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                      className="grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                     >
-                      <XIcon size={11} weight="bold" aria-hidden="true" />
+                      <XIcon size={10} weight="bold" aria-hidden="true" />
                     </button>
                   </span>
                 )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {blocks.length > 0 && !duplicatePrompt && (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={clearSpreadsheet}
-                    >
-                      Remover CSV
-                    </Button>
-                    <Button type="button" size="sm" onClick={openFilePicker}>
-                      <UploadSimpleIcon
-                        size={14}
-                        weight="bold"
-                        aria-hidden="true"
-                      />
-                      Trocar CSV
-                    </Button>
-                  </>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={openFilePicker}
+                  >
+                    <UploadSimpleIcon
+                      size={14}
+                      weight="bold"
+                      aria-hidden="true"
+                    />
+                    Trocar arquivo
+                  </Button>
                 )}
                 <Dialog.Close
                   aria-label="Fechar"
@@ -547,8 +648,8 @@ export function ExpenseImportDialog({
 
             <div
               className={cn(
-                'flex min-h-0 flex-1 flex-col gap-3',
-                selectedBlock && !duplicatePrompt ? 'px-7 pb-2' : 'px-6 pb-6',
+                'flex min-h-0 flex-1 flex-col',
+                selectedBlock && !duplicatePrompt ? 'gap-0' : 'gap-3 px-6 pb-6',
               )}
             >
               {blocks.length === 0 && (
@@ -642,9 +743,9 @@ export function ExpenseImportDialog({
                   </div>
 
                   <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    {duplicateRows.length === readyRows.length
+                    {duplicateRows.length === validRows.length
                       ? `Todas as ${duplicateRows.length} despesas deste arquivo já constam na listagem atual.`
-                      : `${duplicateRows.length} de ${readyRows.length} despesas deste arquivo já constam na listagem atual.`}{' '}
+                      : `${duplicateRows.length} de ${validRows.length} despesas deste arquivo já constam na listagem atual.`}{' '}
                     Deseja continuar para abrir a conferência?
                   </p>
 
@@ -670,11 +771,11 @@ export function ExpenseImportDialog({
               )}
 
               {selectedBlock && !duplicatePrompt && (
-                <div className="luma-panel-enter flex min-h-0 flex-1 flex-col gap-3">
+                <div className="luma-panel-enter flex min-h-0 flex-1 flex-col">
                   {duplicateRows.length > 0 && (
                     <div
                       role="status"
-                      className="status-pill-open flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium"
+                      className="flex items-center gap-2 border-b border-amber-200/70 bg-amber-50/65 px-7 py-2 text-xs font-medium text-amber-900"
                     >
                       <WarningCircleIcon
                         size={15}
@@ -683,464 +784,705 @@ export function ExpenseImportDialog({
                         className="shrink-0"
                       />
                       <span>
-                        {duplicateRows.length === readyRows.length
+                        {duplicateRows.length === validRows.length
                           ? `Todas as ${duplicateRows.length} despesas desta planilha já estão listadas e foram desmarcadas para evitar duplicidade.`
-                          : `${duplicateRows.length} de ${readyRows.length} despesas desta planilha já estão listadas e foram desmarcadas para evitar duplicidade.`}
+                          : `${duplicateRows.length} de ${validRows.length} despesas desta planilha já estão listadas e foram desmarcadas para evitar duplicidade.`}
                       </span>
                     </div>
                   )}
 
-                  {/* Bloco único de filtros + tabela no padrão da tela Despesas */}
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
-                      <div
-                        ref={tablistRef}
-                        role="tablist"
-                        aria-label="Filtrar linhas da planilha"
-                        className="relative flex flex-wrap items-center gap-1 rounded-2xl bg-muted/60 p-1 sm:rounded-full"
-                      >
-                        <span
-                          ref={tabIndicatorRef}
-                          aria-hidden="true"
-                          className="luma-tab-indicator pointer-events-none absolute top-0 left-0 z-0 rounded-full bg-primary opacity-0 shadow-2xs"
-                        />
-                        {(
-                          [
-                            {
-                              mode: 'ready',
-                              label: 'Prontas',
-                              count: readyRows.length,
-                              Icon: CheckCircleIcon,
-                            },
-                            {
-                              mode: 'alerts',
-                              label: 'Alertas',
-                              count: alertRows.length,
-                              Icon: WarningCircleIcon,
-                            },
-                            {
-                              mode: 'ignored',
-                              label: 'Ignoradas',
-                              count: ignoredRows.length,
-                              Icon: EyeSlashIcon,
-                            },
-                            {
-                              mode: 'all',
-                              label: 'Todas',
-                              count: blockRows.length,
-                              Icon: ListBulletsIcon,
-                            },
-                          ] as const
-                        ).map(({ mode, label, count, Icon }) => {
-                          const active = filterMode === mode;
-                          return (
-                            <button
-                              key={mode}
-                              ref={(el) => {
-                                tabRefs.current[mode] = el;
-                              }}
-                              type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() => setFilterMode(mode)}
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-7 py-2.5">
+                    <div
+                      role="tablist"
+                      aria-label="Filtrar linhas da planilha"
+                      className="inline-flex flex-wrap items-center gap-1 rounded-full bg-muted p-1"
+                    >
+                      {(
+                        [
+                          {
+                            mode: 'ready',
+                            label: 'Prontas',
+                            count: readyRows.length,
+                            Icon: CheckCircleIcon,
+                            activeIconClass: 'text-emerald-600',
+                          },
+                          {
+                            mode: 'alerts',
+                            label: 'Alertas',
+                            count: alertRows.length,
+                            Icon: WarningCircleIcon,
+                            activeIconClass: 'text-amber-600',
+                          },
+                          {
+                            mode: 'ignored',
+                            label: 'Ignoradas',
+                            count: ignoredRows.length,
+                            Icon: EyeSlashIcon,
+                            activeIconClass: 'text-muted-foreground',
+                          },
+                          {
+                            mode: 'all',
+                            label: 'Todas',
+                            count: blockRows.length,
+                            Icon: ListBulletsIcon,
+                            activeIconClass: 'text-primary',
+                          },
+                        ] as const
+                      ).map(({ mode, label, count, Icon, activeIconClass }) => {
+                        const active = filterMode === mode;
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setFilterMode(mode)}
+                            className={cn(
+                              'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all duration-150',
+                              active
+                                ? 'bg-card text-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            <Icon
+                              size={14}
+                              weight={active ? 'fill' : 'regular'}
+                              aria-hidden="true"
                               className={cn(
-                                'relative z-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[color,transform] duration-150 active:scale-95',
                                 active
-                                  ? 'text-primary-foreground'
-                                  : 'text-muted-foreground hover:text-foreground',
+                                  ? activeIconClass
+                                  : 'text-muted-foreground/80',
+                              )}
+                            />
+                            <span>{label}</span>
+                            <span
+                              className={cn(
+                                'rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums transition-colors duration-150',
+                                active
+                                  ? 'bg-muted text-foreground'
+                                  : 'bg-background/70 text-muted-foreground',
                               )}
                             >
-                              <Icon
-                                size={14}
-                                weight="regular"
-                                aria-hidden="true"
-                              />
-                              <span>{label}</span>
-                              <span
-                                className={cn(
-                                  'tabular-nums transition-colors duration-150',
-                                  active
-                                    ? 'text-primary-foreground/85'
-                                    : 'text-muted-foreground/80',
-                                )}
-                              >
-                                {count}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                              {count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                      <div className="ml-auto flex flex-wrap items-center gap-2.5">
-                        {blocks.length > 1 && (
-                          <CustomSelect
-                            id="import-quinzena-select"
-                            label="Quinzena do mês"
-                            variant="pill"
-                            hoverOpen
-                            portalContainer={popupEl}
-                            prefixIcon={
-                              <CalendarBlankIcon
+                    <div className="ml-auto flex flex-wrap items-center gap-2">
+                      {blocks.length > 1 && (
+                        <CustomSelect
+                          id="import-quinzena-select"
+                          label="Quinzena do mês"
+                          variant="pill"
+                          hoverOpen
+                          portalContainer={popupEl}
+                          prefixIcon={
+                            <CalendarBlankIcon
+                              size={14}
+                              weight="regular"
+                              aria-hidden="true"
+                              className="shrink-0 text-muted-foreground"
+                            />
+                          }
+                          value={selectedBlock.blockId}
+                          options={blocks.map((block) => {
+                            const ready =
+                              block.rows.filter(isImportRowComplete).length;
+                            const withAlerts = block.rows.filter(
+                              (r) =>
+                                !r.skipReason &&
+                                r.amountCents > 0 &&
+                                !isImportRowComplete(r),
+                            ).length;
+                            return {
+                              value: block.blockId,
+                              label:
+                                ready > 0
+                                  ? `${block.dominantLabel} (${ready} prontas)`
+                                  : `${block.dominantLabel} (${withAlerts} c/ alertas)`,
+                            };
+                          })}
+                          onChange={handleSelectBlock}
+                          triggerClassName="h-9 rounded-full bg-muted px-3.5 shadow-none hover:bg-muted/80"
+                        />
+                      )}
+
+                      {mismatchYearCount > 0 && selectedBlock.year && (
+                        <button
+                          type="button"
+                          onClick={handleNormalizeBlockYears}
+                          className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full bg-primary/10 px-3.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15"
+                        >
+                          Ajustar {mismatchYearCount} ano(s) p/{' '}
+                          {selectedBlock.year}
+                        </button>
+                      )}
+
+                      <CustomSelect
+                        id="import-default-method"
+                        label="Meio de pagamento padrão"
+                        variant="pill"
+                        hoverOpen
+                        hideCaret
+                        portalContainer={popupEl}
+                        prefixLabel="Padrão:"
+                        value={defaultMethod}
+                        options={paymentMethodSelectOptions}
+                        onChange={setDefaultMethod}
+                        triggerClassName="h-9 rounded-full bg-muted px-3.5 shadow-none hover:bg-muted/80"
+                      />
+                    </div>
+                  </div>
+
+                  {deferredFilter === 'alerts' &&
+                    alertSummaryItems.length > 0 && (
+                      <div className="mx-7 mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-muted/65 px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {alertSummaryItems.map((item) => (
+                            <span
+                              key={item.key}
+                              className="inline-flex h-8 items-center gap-2 rounded-full bg-card px-3.5 text-xs shadow-xs tabular-nums"
+                            >
+                              {item.kind === 'missing-bank' ? (
+                                <BankIcon
+                                  size={14}
+                                  weight="fill"
+                                  aria-hidden="true"
+                                  className="shrink-0 text-destructive"
+                                />
+                              ) : item.kind === 'missing-date' ? (
+                                <CalendarBlankIcon
+                                  size={14}
+                                  weight="fill"
+                                  aria-hidden="true"
+                                  className="shrink-0 text-amber-600"
+                                />
+                              ) : (
+                                <WarningCircleIcon
+                                  size={14}
+                                  weight="fill"
+                                  aria-hidden="true"
+                                  className="shrink-0 text-amber-600"
+                                />
+                              )}
+                              <strong className="font-semibold text-foreground">
+                                {item.count}
+                              </strong>
+                              <span className="font-medium text-muted-foreground">
+                                {item.text}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                        {alertSummaryItems.some(
+                          (item) => item.kind === 'missing-bank',
+                        ) && (
+                          <span className="text-xs text-muted-foreground">
+                            Clique em{' '}
+                            <span className="font-semibold text-destructive">
+                              ?
+                            </span>{' '}
+                            na coluna{' '}
+                            <span className="font-medium text-foreground">
+                              Conta financeira
+                            </span>{' '}
+                            para definir o banco
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                  {deferredFilter === 'ignored' &&
+                    ignoredSummaryItems.length > 0 && (
+                      <div className="mx-7 mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-muted/65 px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {ignoredSummaryItems.map((item) => (
+                            <span
+                              key={item.reason}
+                              className="inline-flex h-8 items-center gap-2 rounded-full bg-card px-3.5 text-xs shadow-xs tabular-nums"
+                            >
+                              <EyeSlashIcon
                                 size={14}
-                                weight="regular"
+                                weight="fill"
                                 aria-hidden="true"
                                 className="shrink-0 text-muted-foreground"
                               />
-                            }
-                            value={selectedBlock.blockId}
-                            options={blocks.map((block) => {
-                              const ready = block.rows.filter(
-                                (r) => r.include,
-                              ).length;
-                              return {
-                                value: block.blockId,
-                                label: `${block.dominantLabel} (${ready} prontas)`,
-                              };
-                            })}
-                            onChange={setSelectedBlockId}
-                            triggerClassName="h-8 rounded-xl bg-muted/60 px-3 shadow-none hover:bg-muted"
-                          />
-                        )}
-
-                        {mismatchYearCount > 0 && selectedBlock.year && (
-                          <button
-                            type="button"
-                            onClick={handleNormalizeBlockYears}
-                            className="status-pill-info inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[11px] font-medium transition-opacity hover:opacity-85"
-                          >
-                            Ajustar {mismatchYearCount} ano(s) p/{' '}
-                            {selectedBlock.year}
-                          </button>
-                        )}
-
-                        <CustomSelect
-                          id="import-default-method"
-                          label="Meio de pagamento padrão"
-                          variant="pill"
-                          hoverOpen
-                          hideCaret
-                          portalContainer={popupEl}
-                          value={defaultMethod}
-                          options={paymentMethodSelectOptions}
-                          onChange={setDefaultMethod}
-                          triggerClassName="h-8 rounded-full bg-muted/70 px-3 shadow-none hover:bg-muted"
-                        />
+                              <strong className="font-semibold text-foreground">
+                                {item.count}
+                              </strong>
+                              <span className="font-medium text-muted-foreground">
+                                {item.reason}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          Itens ignorados não entram na importação
+                        </span>
                       </div>
-                    </div>
+                    )}
 
-                    <div
-                      ref={tableScrollRef}
-                      className="min-h-0 flex-1 overflow-auto"
-                    >
-                      <table className="w-full border-collapse text-left text-sm">
-                        <thead className="luma-table-head sticky top-0 z-10 border-b border-border/80 text-[13px] font-medium text-foreground/75">
-                          <tr>
-                            <th className="w-px py-2.5 pr-2 pl-4 text-center">
-                              <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked={allVisibleSelected}
-                                disabled={selectableVisible.length === 0}
-                                aria-label="Selecionar todas visíveis"
-                                onClick={handleToggleVisibleSelection}
+                  {deferredFilter === 'all' &&
+                    (readyRows.length > 0 ||
+                      alertRows.length > 0 ||
+                      ignoredRows.length > 0) && (
+                      <div className="mx-7 mb-2.5 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/65 px-3 py-2">
+                        <div className="inline-flex h-8 items-center gap-2.5 rounded-full bg-card px-3.5 text-xs shadow-xs tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            <CheckCircleIcon
+                              size={14}
+                              weight="fill"
+                              aria-hidden="true"
+                              className="shrink-0 text-emerald-600"
+                            />
+                            <strong className="font-semibold text-foreground">
+                              {readyRows.length}
+                            </strong>
+                            <span className="font-medium text-muted-foreground">
+                              prontas
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-px bg-border"
+                          />
+                          <span className="inline-flex items-center gap-1.5">
+                            <WarningCircleIcon
+                              size={14}
+                              weight="fill"
+                              aria-hidden="true"
+                              className="shrink-0 text-amber-600"
+                            />
+                            <strong className="font-semibold text-foreground">
+                              {alertRows.length}
+                            </strong>
+                            <span className="font-medium text-muted-foreground">
+                              alertas
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-px bg-border"
+                          />
+                          <span className="inline-flex items-center gap-1.5">
+                            <EyeSlashIcon
+                              size={14}
+                              weight="fill"
+                              aria-hidden="true"
+                              className="shrink-0 text-muted-foreground"
+                            />
+                            <strong className="font-semibold text-foreground">
+                              {ignoredRows.length}
+                            </strong>
+                            <span className="font-medium text-muted-foreground">
+                              ignoradas
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                  <div
+                    ref={tableScrollRef}
+                    className="min-h-0 flex-1 overflow-auto"
+                  >
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead className="luma-table-head sticky top-0 z-10 border-b border-border/75 text-xs font-medium text-muted-foreground">
+                        <tr>
+                          <th className="w-px py-2.5 pr-2 pl-7 text-center">
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={allVisibleSelected}
+                              disabled={selectableVisible.length === 0}
+                              aria-label="Selecionar todas visíveis"
+                              onClick={handleToggleVisibleSelection}
+                              className={cn(
+                                'group mx-auto grid size-4.5 place-items-center rounded-full transition-[background-color,color,transform] duration-150',
+                                selectableVisible.length === 0
+                                  ? 'cursor-not-allowed opacity-40'
+                                  : 'cursor-pointer active:scale-90',
+                                allVisibleSelected
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-muted hover:bg-foreground/12',
+                              )}
+                            >
+                              <CheckIcon
+                                size={10}
+                                weight="bold"
+                                aria-hidden="true"
                                 className={cn(
-                                  'group mx-auto grid size-4.5 place-items-center rounded-full transition-[background-color,color,transform] duration-150',
-                                  selectableVisible.length === 0
-                                    ? 'cursor-not-allowed opacity-40'
-                                    : 'cursor-pointer active:scale-90',
+                                  'transition-opacity',
                                   allVisibleSelected
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-muted hover:bg-foreground/12',
+                                    ? 'luma-check-pop opacity-100'
+                                    : 'text-foreground/45 opacity-0 group-hover:opacity-100',
+                                )}
+                              />
+                            </button>
+                          </th>
+                          <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
+                            Vencimento
+                          </th>
+                          <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
+                            Valor
+                          </th>
+                          <th className="w-px px-3 py-2.5 text-center font-medium whitespace-nowrap">
+                            Parcela
+                          </th>
+                          <th className="px-3 py-2.5 font-medium">Descrição</th>
+                          <th className="w-px px-2 py-2.5 font-medium whitespace-nowrap">
+                            Placa
+                          </th>
+                          <th className="w-px px-2.5 py-2.5 font-medium whitespace-nowrap">
+                            Fornecedor / Categoria
+                          </th>
+                          <th className="w-px px-2 py-2.5 font-medium whitespace-nowrap">
+                            Conta financeira
+                          </th>
+                          <th className="w-px px-2 py-2.5 font-medium whitespace-nowrap">
+                            Meio
+                          </th>
+                          <th className="w-px py-2.5 pr-7 pl-2 font-medium whitespace-nowrap">
+                            Situação
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        key={`${selectedBlock.blockId}-${deferredFilter}`}
+                        className="divide-y divide-border/55"
+                      >
+                        {visibleRows.length === 0 ? (
+                          <tr className="luma-row-enter">
+                            <td
+                              colSpan={10}
+                              className="px-7 py-12 text-center text-sm text-muted-foreground"
+                            >
+                              Nenhuma linha encontrada neste filtro.
+                            </td>
+                          </tr>
+                        ) : (
+                          visibleRows.map((row, rowIndex) => {
+                            const effectiveMethod =
+                              row.institution === 'dinheiro'
+                                ? 'Dinheiro em espécie'
+                                : row.explicitPaymentMethod
+                                  ? row.paymentMethod
+                                  : defaultMethod;
+
+                            const isFixed =
+                              row.installment.trim().toUpperCase() === 'FIXO';
+                            const detailAlerts = row.alerts.filter(
+                              (a) => !MISSING_ACCOUNT_ALERTS.has(a),
+                            );
+                            const formattedSupplier = formatImportMetaLabel(
+                              row.supplier,
+                              'supplier',
+                            );
+                            const formattedCategory = formatImportMetaLabel(
+                              row.category,
+                              'category',
+                            );
+
+                            return (
+                              <tr
+                                key={row.rowKey}
+                                style={
+                                  rowIndex < 14
+                                    ? { animationDelay: `${rowIndex * 14}ms` }
+                                    : undefined
+                                }
+                                className={cn(
+                                  'luma-row-enter transition-colors duration-150 hover:bg-muted/30',
+                                  !row.include && 'opacity-55',
                                 )}
                               >
-                                <CheckIcon
-                                  size={10}
-                                  weight="bold"
-                                  aria-hidden="true"
-                                  className={cn(
-                                    'transition-opacity',
-                                    allVisibleSelected
-                                      ? 'luma-check-pop opacity-100'
-                                      : 'text-foreground/45 opacity-0 group-hover:opacity-100',
+                                <td className="w-px py-2.5 pr-2 pl-7 text-center align-middle">
+                                  <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={row.include}
+                                    disabled={row.amountCents <= 0}
+                                    aria-label={`Selecionar ${row.description}`}
+                                    onClick={() =>
+                                      updateRow(row.rowKey, (prev) => ({
+                                        ...prev,
+                                        include: !prev.include,
+                                      }))
+                                    }
+                                    className={cn(
+                                      'group mx-auto grid size-4.5 place-items-center rounded-full transition-[background-color,color,transform] duration-150',
+                                      row.amountCents <= 0
+                                        ? 'cursor-not-allowed opacity-40'
+                                        : 'cursor-pointer active:scale-90',
+                                      row.include
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted hover:bg-foreground/12',
+                                    )}
+                                  >
+                                    <CheckIcon
+                                      size={10}
+                                      weight="bold"
+                                      aria-hidden="true"
+                                      className={cn(
+                                        'transition-opacity',
+                                        row.include
+                                          ? 'luma-check-pop opacity-100'
+                                          : 'text-foreground/45 opacity-0 group-hover:opacity-100',
+                                      )}
+                                    />
+                                  </button>
+                                </td>
+                                <td className="px-3 py-2.5 align-middle text-[13px] whitespace-nowrap text-foreground/85 tabular-nums">
+                                  {row.dueDate ? (
+                                    formatDateBr(row.dueDate)
+                                  ) : (
+                                    <input
+                                      type="date"
+                                      aria-label="Corrigir data"
+                                      value={row.dueDate}
+                                      onChange={(event) => {
+                                        const nextDate =
+                                          event.currentTarget.value;
+                                        updateRow(row.rowKey, (prev) => ({
+                                          ...prev,
+                                          dueDate: nextDate,
+                                        }));
+                                      }}
+                                      className="rounded-lg bg-destructive/10 px-2 py-1 text-xs text-destructive outline-none"
+                                    />
                                   )}
-                                />
-                              </button>
-                            </th>
-                            <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
-                              Vencimento
-                            </th>
-                            <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
-                              Valor
-                            </th>
-                            <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
-                              Parcela
-                            </th>
-                            <th className="px-3 py-2.5 font-medium">
-                              Descrição
-                            </th>
-                            <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
-                              Conta financeira
-                            </th>
-                            <th className="w-px px-3 py-2.5 font-medium whitespace-nowrap">
-                              Meio
-                            </th>
-                            <th className="w-px py-2.5 pr-4 pl-3 font-medium whitespace-nowrap">
-                              Situação
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody
-                          key={`${selectedBlock.blockId}-${deferredFilter}`}
-                          className="divide-y divide-border/60"
-                        >
-                          {visibleRows.length === 0 ? (
-                            <tr className="luma-row-enter">
-                              <td
-                                colSpan={8}
-                                className="px-5 py-12 text-center text-sm text-muted-foreground"
-                              >
-                                Nenhuma linha encontrada neste filtro.
-                              </td>
-                            </tr>
-                          ) : (
-                            visibleRows.map((row, rowIndex) => {
-                              const effectiveMethod =
-                                row.institution === 'dinheiro'
-                                  ? 'Dinheiro em espécie'
-                                  : row.explicitPaymentMethod
-                                    ? row.paymentMethod
-                                    : defaultMethod;
-
-                              const isFixed =
-                                row.installment.trim().toUpperCase() === 'FIXO';
-
-                              return (
-                                <tr
-                                  key={row.rowKey}
-                                  style={
-                                    rowIndex < 14
-                                      ? { animationDelay: `${rowIndex * 14}ms` }
-                                      : undefined
-                                  }
+                                </td>
+                                <td
                                   className={cn(
-                                    'luma-row-enter transition-colors duration-150 hover:bg-muted/30',
-                                    !row.include && 'opacity-55',
+                                    'px-3 py-2.5 text-left align-middle text-[13px] tracking-tight whitespace-nowrap tabular-nums',
+                                    row.amountCents <= 0
+                                      ? 'font-medium text-muted-foreground/75'
+                                      : 'font-semibold text-foreground',
                                   )}
                                 >
-                                  <td className="w-px py-3 pr-2 pl-4 text-center align-middle">
-                                    <button
-                                      type="button"
-                                      role="checkbox"
-                                      aria-checked={row.include}
-                                      disabled={row.amountCents <= 0}
-                                      aria-label={`Selecionar ${row.description}`}
-                                      onClick={() =>
-                                        updateRow(row.rowKey, (prev) => ({
-                                          ...prev,
-                                          include: !prev.include,
-                                        }))
-                                      }
-                                      className={cn(
-                                        'group mx-auto grid size-4.5 place-items-center rounded-full transition-[background-color,color,transform] duration-150',
-                                        row.amountCents <= 0
-                                          ? 'cursor-not-allowed opacity-40'
-                                          : 'cursor-pointer active:scale-90',
-                                        row.include
-                                          ? 'bg-primary text-primary-foreground'
-                                          : 'bg-muted hover:bg-foreground/12',
-                                      )}
-                                    >
-                                      <CheckIcon
-                                        size={10}
-                                        weight="bold"
-                                        aria-hidden="true"
-                                        className={cn(
-                                          'transition-opacity',
-                                          row.include
-                                            ? 'luma-check-pop opacity-100'
-                                            : 'text-foreground/45 opacity-0 group-hover:opacity-100',
-                                        )}
-                                      />
-                                    </button>
-                                  </td>
-                                  <td className="px-3 py-3 align-middle font-medium whitespace-nowrap text-foreground/85 tabular-nums">
-                                    {row.dueDate ? (
-                                      formatDateBr(row.dueDate)
-                                    ) : (
-                                      <input
-                                        type="date"
-                                        aria-label="Corrigir data"
-                                        value={row.dueDate}
-                                        onChange={(event) => {
-                                          const nextDate =
-                                            event.currentTarget.value;
-                                          updateRow(row.rowKey, (prev) => ({
-                                            ...prev,
-                                            dueDate: nextDate,
-                                          }));
-                                        }}
-                                        className="rounded-lg bg-destructive/10 px-2 py-1 text-xs text-destructive outline-none"
-                                      />
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-3 text-left align-middle font-semibold tracking-tight whitespace-nowrap text-foreground tabular-nums">
-                                    {formatCurrencyCents(row.amountCents)}
-                                  </td>
-                                  <td className="px-3 py-3 align-middle whitespace-nowrap">
-                                    <span
-                                      className={cn(
-                                        'inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium',
-                                        isFixed
-                                          ? 'status-pill-info'
-                                          : 'status-pill-neutral',
-                                      )}
-                                    >
-                                      {isFixed ? 'Fixo' : row.installment}
+                                  {formatCurrencyCents(row.amountCents)}
+                                </td>
+                                <td className="px-3 py-2.5 text-center align-middle whitespace-nowrap">
+                                  {isFixed ? (
+                                    <span className="status-pill-info inline-flex h-6 items-center justify-center rounded-full px-2.5 text-xs font-medium">
+                                      Fixo
                                     </span>
-                                  </td>
-                                  <td className="min-w-52 px-2.5 py-2.5">
-                                    <div className="line-clamp-1 font-medium text-foreground">
-                                      {row.description}
-                                    </div>
+                                  ) : (
+                                    <span className="inline-flex h-6 items-center justify-center rounded-full bg-muted px-2.5 text-xs font-medium text-muted-foreground tabular-nums">
+                                      {row.installment}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="max-w-72 min-w-52 px-3 py-2.5 align-middle">
+                                  <div
+                                    title={row.description}
+                                    className="line-clamp-1 text-[13px] font-medium text-foreground"
+                                  >
+                                    {row.description}
+                                  </div>
+                                  {row.rawObservation && (
                                     <div className="line-clamp-1 text-[11px] text-muted-foreground">
-                                      {row.details}
+                                      {row.rawObservation}
                                     </div>
-                                    {(row.skipReason ||
-                                      row.alerts.length > 0) && (
-                                      <div className="mt-1 flex flex-wrap gap-1">
-                                        {row.skipReason && (
-                                          <span className="status-pill-neutral rounded px-1.5 py-0.5 text-[10px] font-medium">
-                                            Ignorada: {row.skipReason}
-                                          </span>
-                                        )}
-                                        {row.alerts.map((alert) => (
-                                          <span
-                                            key={alert}
-                                            className="status-pill-open rounded px-1.5 py-0.5 text-[10px] font-medium"
-                                          >
-                                            {alert}
-                                          </span>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-2.5 whitespace-nowrap">
-                                    <CustomSelect
-                                      label={`Conta de ${row.description}`}
-                                      variant="pill"
-                                      hoverOpen={false}
-                                      hideCaret
-                                      portalContainer={popupEl}
-                                      value={row.institution}
-                                      options={institutionSelectOptions}
-                                      onChange={(nextInst) =>
-                                        updateRow(row.rowKey, (prev) => ({
-                                          ...prev,
-                                          institution: nextInst,
-                                          skipReason: undefined,
-                                        }))
-                                      }
-                                      triggerClassName="-ml-1.5 h-8 rounded-lg bg-transparent px-1.5 shadow-none hover:bg-muted/60"
-                                    />
-                                  </td>
-                                  <td className="px-3 py-2.5 whitespace-nowrap">
-                                    <CustomSelect
-                                      label={`Meio de ${row.description}`}
-                                      variant="pill"
-                                      hoverOpen={false}
-                                      hideCaret
-                                      disabled={row.institution === 'dinheiro'}
-                                      portalContainer={popupEl}
-                                      value={effectiveMethod}
-                                      options={paymentMethodSelectOptions}
-                                      onChange={(nextMethod) =>
-                                        updateRow(row.rowKey, (prev) => ({
-                                          ...prev,
-                                          paymentMethod: nextMethod,
-                                          explicitPaymentMethod: true,
-                                        }))
-                                      }
-                                      triggerClassName={cn(
-                                        '-ml-1.5 h-8 rounded-lg bg-transparent px-1.5 shadow-none',
-                                        row.institution === 'dinheiro'
-                                          ? 'hover:bg-transparent'
-                                          : 'hover:bg-muted/60',
+                                  )}
+                                  {(row.skipReason ||
+                                    detailAlerts.length > 0) && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {row.skipReason && (
+                                        <span className="status-pill-neutral rounded-full px-2.5 py-0.5 text-[11px] font-medium">
+                                          {deferredFilter === 'ignored'
+                                            ? row.skipReason
+                                            : `Ignorada: ${row.skipReason}`}
+                                        </span>
                                       )}
-                                    />
-                                  </td>
-                                  <td className="py-2.5 pr-4 pl-2.5 whitespace-nowrap">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        updateRow(row.rowKey, (prev) => ({
-                                          ...prev,
-                                          status:
-                                            prev.status === 'PAGO'
-                                              ? 'EM_ABERTO'
-                                              : 'PAGO',
-                                          paidDate:
-                                            prev.status === 'PAGO'
-                                              ? null
-                                              : prev.paidDate || prev.dueDate,
-                                        }))
+                                      {detailAlerts.map((alert) => (
+                                        <span
+                                          key={alert}
+                                          className="status-pill-open rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+                                        >
+                                          {alert}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-2 py-2.5 align-middle whitespace-nowrap">
+                                  {row.plate ? (
+                                    <span className="text-[13px] font-medium tracking-[0.02em] text-foreground/85 tabular-nums">
+                                      {row.plate}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground/35">
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-2.5 py-2.5 align-middle whitespace-nowrap">
+                                  {formattedSupplier || formattedCategory ? (
+                                    <div className="flex flex-col gap-0.5">
+                                      {formattedSupplier && (
+                                        <span
+                                          title={row.supplier}
+                                          className="text-[13px] leading-snug font-medium text-foreground"
+                                        >
+                                          {formattedSupplier}
+                                        </span>
+                                      )}
+                                      {formattedCategory && (
+                                        <span
+                                          title={row.category}
+                                          className={cn(
+                                            'leading-snug tracking-[0.02em]',
+                                            formattedSupplier
+                                              ? 'text-[11px] font-medium text-muted-foreground'
+                                              : 'text-xs font-medium text-foreground/80',
+                                          )}
+                                        >
+                                          {formattedCategory}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground/35">
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-2 py-2.5 align-middle whitespace-nowrap">
+                                  <CustomSelect
+                                    label={`Conta de ${row.description}`}
+                                    variant={
+                                      row.institution === 'a_definir'
+                                        ? 'chip'
+                                        : 'pill'
+                                    }
+                                    hoverOpen={false}
+                                    hideCaret
+                                    portalContainer={popupEl}
+                                    value={row.institution}
+                                    options={institutionSelectOptions}
+                                    onChange={(nextInst) =>
+                                      updateRow(row.rowKey, (prev) => ({
+                                        ...prev,
+                                        institution: nextInst,
+                                        skipReason: undefined,
+                                        alerts:
+                                          nextInst === 'a_definir'
+                                            ? prev.alerts
+                                            : prev.alerts.filter(
+                                                (a) =>
+                                                  !MISSING_ACCOUNT_ALERTS.has(
+                                                    a,
+                                                  ),
+                                              ),
+                                      }))
+                                    }
+                                    triggerClassName={
+                                      row.institution === 'a_definir'
+                                        ? 'status-pill-danger h-7 justify-center rounded-full px-3 text-xs font-medium hover:brightness-95'
+                                        : '-ml-1.5 h-8 rounded-lg bg-transparent px-1.5 shadow-none hover:bg-muted/60'
+                                    }
+                                  />
+                                </td>
+                                <td className="px-2 py-2.5 align-middle whitespace-nowrap">
+                                  <CustomSelect
+                                    label={`Meio de ${row.description}`}
+                                    variant="pill"
+                                    hoverOpen={false}
+                                    hideCaret
+                                    disabled={row.institution === 'dinheiro'}
+                                    portalContainer={popupEl}
+                                    value={effectiveMethod}
+                                    options={paymentMethodSelectOptions}
+                                    onChange={(nextMethod) =>
+                                      updateRow(row.rowKey, (prev) => ({
+                                        ...prev,
+                                        paymentMethod: nextMethod,
+                                        explicitPaymentMethod: true,
+                                      }))
+                                    }
+                                    triggerClassName={cn(
+                                      '-ml-1.5 h-8 rounded-lg bg-transparent px-1.5 shadow-none',
+                                      row.institution === 'dinheiro'
+                                        ? 'hover:bg-transparent'
+                                        : 'hover:bg-muted/60',
+                                    )}
+                                  />
+                                </td>
+                                <td className="py-2.5 pr-7 pl-2 align-middle whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateRow(row.rowKey, (prev) => ({
+                                        ...prev,
+                                        status:
+                                          prev.status === 'PAGO'
+                                            ? 'EM_ABERTO'
+                                            : 'PAGO',
+                                        paidDate:
+                                          prev.status === 'PAGO'
+                                            ? null
+                                            : prev.paidDate || prev.dueDate,
+                                      }))
+                                    }
+                                    className="cursor-pointer transition-transform duration-150 active:scale-95"
+                                  >
+                                    <StatusChip
+                                      variant={
+                                        row.status === 'PAGO' ? 'paid' : 'open'
                                       }
-                                      className="cursor-pointer transition-transform duration-150 active:scale-95"
-                                    >
-                                      <StatusChip
-                                        variant={
-                                          row.status === 'PAGO'
-                                            ? 'paid'
-                                            : 'open'
-                                        }
-                                        label={
-                                          row.status === 'PAGO'
-                                            ? 'Pago'
-                                            : 'Em aberto'
-                                        }
-                                      />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-4 py-2.5 text-[13px] text-muted-foreground">
-                      <span className="tabular-nums">
-                        {includedRows.length} de {blockRows.length} selecionadas
-                      </span>
-                      <span className="font-medium tracking-tight text-foreground tabular-nums">
-                        Total selecionado:{' '}
-                        {formatCurrencyCents(selectedTotalCents)}
-                      </span>
-                    </div>
+                                      label={
+                                        row.status === 'PAGO'
+                                          ? 'Pago'
+                                          : 'Em aberto'
+                                      }
+                                    />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
             </div>
 
             {selectedBlock && !duplicatePrompt && (
-              <div className="flex items-center justify-end gap-2.5 px-7 pt-2.5 pb-5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  onClick={() => handleDialogOpenChange(false)}
-                >
-                  Fechar
-                </Button>
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={includedRows.length === 0}
-                  onClick={handleConfirmImport}
-                >
-                  Importar {includedRows.length}{' '}
-                  {includedRows.length === 1 ? 'despesa' : 'despesas'}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-muted/15 px-7 py-3.5">
+                <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-muted-foreground tabular-nums">
+                  <span>
+                    {includedRows.length} de {blockRows.length} selecionadas
+                  </span>
+                  <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+                  <span className="font-semibold tracking-tight text-foreground">
+                    Total: {formatCurrencyCents(selectedTotalCents)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => handleDialogOpenChange(false)}
+                  >
+                    Fechar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={includedRows.length === 0}
+                    onClick={handleConfirmImport}
+                  >
+                    Importar {includedRows.length}{' '}
+                    {includedRows.length === 1 ? 'despesa' : 'despesas'}
+                  </Button>
+                </div>
               </div>
             )}
           </Dialog.Popup>

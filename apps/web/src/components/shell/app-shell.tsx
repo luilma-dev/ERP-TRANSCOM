@@ -1,5 +1,6 @@
 'use client';
 
+import { flushSync } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import {
   createContext,
@@ -154,8 +155,46 @@ export function AppShell({
     writePref(SIDEBAR_GROUPS_KEY, JSON.stringify(closedGroups));
   }
 
-  function toggleTheme() {
-    writePref(THEME_KEY, theme === 'dark' ? 'light' : 'dark');
+  function toggleTheme(origin?: { x: number; y: number }) {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+
+    if (reduceMotion || typeof document.startViewTransition !== 'function') {
+      writePref(THEME_KEY, nextTheme);
+      return;
+    }
+
+    const x = origin?.x ?? window.innerWidth / 2;
+    const y = origin?.y ?? 0;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        writePref(THEME_KEY, nextTheme);
+      });
+      document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+    });
+
+    void transition.ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${x}px ${y}px)`,
+            `circle(${endRadius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 480,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      );
+    });
   }
 
   const groups = getAccessibleGroups(account);

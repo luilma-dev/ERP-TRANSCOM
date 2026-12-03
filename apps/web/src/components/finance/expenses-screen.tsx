@@ -22,10 +22,7 @@ import {
   type ExpenseDraft,
 } from '@/components/finance/expense-form-dialog';
 import { ExpenseImportDialog } from '@/components/finance/expense-import-dialog';
-import {
-  PaymentMethodBadge,
-  type PaymentInstitutionKey,
-} from '@/components/finance/payment-method-badge';
+import { PaymentMethodBadge } from '@/components/finance/payment-method-badge';
 import { useAppShell } from '@/components/shell/app-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +41,15 @@ import {
 import { StatusChip } from '@/components/ui/status-chip';
 import { apiRequest, errorMessage } from '@/lib/identity';
 import {
+  calculateDaysToDue,
+  DEFAULT_EXPENSES_JSON,
+  parseExpensesRaw,
+  readExpensesRaw,
+  subscribeExpenses,
+  updateStoredExpenses,
+  type StoredExpense,
+} from '@/lib/finance-expenses-store';
+import {
   canSeeGroup,
   formatCurrencyCents,
   formatDateBr,
@@ -51,24 +57,7 @@ import {
 } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
-type ExampleExpense = {
-  id: string;
-  dueDate: string;
-  amountCents: number;
-  installment: string;
-  description: string;
-  details: string;
-  status: 'PAGO' | 'EM_ABERTO';
-  daysToDue: number;
-  discountCents: number;
-  interestCents: number;
-  fineCents: number;
-  paidAmountCents: number;
-  paidDate: string | null;
-  institution: PaymentInstitutionKey;
-  paymentMethod: string;
-  paymentForm: string;
-};
+type ExampleExpense = StoredExpense;
 
 type SortKey =
   | 'dueDate'
@@ -80,102 +69,6 @@ type SortKey =
   | 'paidAmountCents'
   | 'paidDate'
   | 'paymentForm';
-
-const initialExpenses: ExampleExpense[] = [
-  {
-    id: 'ex-1',
-    dueDate: '2026-11-15',
-    amountCents: 48000,
-    installment: '3/3',
-    description: 'Recapagem 2 pneus + alinhamento',
-    details: 'Placa EXM-0001',
-    status: 'PAGO',
-    daysToDue: 0,
-    discountCents: 0,
-    interestCents: 0,
-    fineCents: 0,
-    paidAmountCents: 48000,
-    paidDate: '2026-11-14',
-    institution: 'itau',
-    paymentMethod: 'Boleto',
-    paymentForm: 'Itaú · Boleto',
-  },
-  {
-    id: 'ex-2',
-    dueDate: '2026-12-05',
-    amountCents: 32000,
-    installment: 'FIXO',
-    description: 'Telefonia e internet corporativa',
-    details: 'Operadora Exemplo · Sede Exemplo',
-    status: 'EM_ABERTO',
-    daysToDue: 5,
-    discountCents: 0,
-    interestCents: 0,
-    fineCents: 0,
-    paidAmountCents: 0,
-    paidDate: null,
-    institution: 'banco_do_brasil',
-    paymentMethod: 'Pix',
-    paymentForm: 'Banco do Brasil · Pix',
-  },
-];
-
-const EXPENSES_STORAGE_KEY = 'transcom.finance.expenses.v1';
-const EXPENSES_CHANGE_EVENT = 'transcom:expenses-change';
-const DEFAULT_EXPENSES_JSON = JSON.stringify(initialExpenses);
-let memoryExpensesRaw = DEFAULT_EXPENSES_JSON;
-
-function subscribeExpenses(onChange: () => void) {
-  window.addEventListener('storage', onChange);
-  window.addEventListener(EXPENSES_CHANGE_EVENT, onChange);
-  return () => {
-    window.removeEventListener('storage', onChange);
-    window.removeEventListener(EXPENSES_CHANGE_EVENT, onChange);
-  };
-}
-
-function readExpensesRaw() {
-  try {
-    return localStorage.getItem(EXPENSES_STORAGE_KEY) ?? memoryExpensesRaw;
-  } catch {
-    return memoryExpensesRaw;
-  }
-}
-
-function parseExpensesRaw(raw: string): ExampleExpense[] {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed)
-      ? (parsed as ExampleExpense[])
-      : initialExpenses;
-  } catch {
-    return initialExpenses;
-  }
-}
-
-function updateStoredExpenses(
-  updater: (prev: ExampleExpense[]) => ExampleExpense[],
-) {
-  const current = parseExpensesRaw(readExpensesRaw());
-  const nextRaw = JSON.stringify(updater(current));
-  memoryExpensesRaw = nextRaw;
-  try {
-    localStorage.setItem(EXPENSES_STORAGE_KEY, nextRaw);
-    window.dispatchEvent(new Event(EXPENSES_CHANGE_EVENT));
-  } catch {
-    window.dispatchEvent(new Event(EXPENSES_CHANGE_EVENT));
-  }
-}
-
-function calculateDaysToDue(dueDate: string, status: 'PAGO' | 'EM_ABERTO') {
-  if (status === 'PAGO') return 0;
-  const parts = dueDate.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return 0;
-  const dueUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-  const now = new Date();
-  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((dueUtc - todayUtc) / 86_400_000);
-}
 
 function normalizeSearchValue(text: string): string {
   return text
@@ -372,7 +265,14 @@ export function ExpensesScreen() {
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
-      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      if (sortDir === 'asc') {
+        setSortDir('desc');
+      } else if (key !== 'dueDate') {
+        setSortKey('dueDate');
+        setSortDir('asc');
+      } else {
+        setSortDir('asc');
+      }
     } else {
       setSortKey(key);
       setSortDir('asc');
@@ -463,13 +363,25 @@ export function ExpensesScreen() {
       return queryTokens.every((token) => haystack.includes(token));
     })
     .toSorted((a, b) => {
-      const av = a[sortKey] ?? '';
-      const bv = b[sortKey] ?? '';
-      const cmp =
-        typeof av === 'number' && typeof bv === 'number'
-          ? av - bv
-          : String(av).localeCompare(String(bv), 'pt-BR');
-      return sortDir === 'asc' ? cmp : -cmp;
+      let cmp: number;
+      if (sortKey === 'paymentForm') {
+        const aUndefined = a.institution === 'a_definir' ? 1 : 0;
+        const bUndefined = b.institution === 'a_definir' ? 1 : 0;
+        cmp = aUndefined - bUndefined;
+        if (cmp === 0) {
+          cmp = a.paymentForm.localeCompare(b.paymentForm, 'pt-BR');
+        }
+      } else {
+        const av = a[sortKey] ?? '';
+        const bv = b[sortKey] ?? '';
+        cmp =
+          typeof av === 'number' && typeof bv === 'number'
+            ? av - bv
+            : String(av).localeCompare(String(bv), 'pt-BR');
+      }
+      const directed = sortDir === 'asc' ? cmp : -cmp;
+      if (directed !== 0) return directed;
+      return a.dueDate.localeCompare(b.dueDate);
     });
 
   const visibleTotalCents = visibleRows.reduce(
@@ -562,7 +474,7 @@ export function ExpensesScreen() {
       </div>
 
       {activeFilters.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="luma-panel-enter flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             Filtros da rota:
           </span>
@@ -781,7 +693,7 @@ export function ExpensesScreen() {
                               size={12}
                               weight="bold"
                               aria-hidden="true"
-                              className="shrink-0 text-primary"
+                              className="luma-check-pop shrink-0 text-primary"
                             />
                           )}
                         </button>
@@ -799,7 +711,7 @@ export function ExpensesScreen() {
                   <tr>
                     <td
                       colSpan={11}
-                      className="px-5 py-12 text-center text-sm text-muted-foreground"
+                      className="luma-panel-enter px-5 py-12 text-center text-sm text-muted-foreground"
                     >
                       {expenses.length === 0
                         ? 'Nenhuma despesa cadastrada nesta sessão.'
@@ -807,11 +719,14 @@ export function ExpensesScreen() {
                     </td>
                   </tr>
                 ) : (
-                  visibleRows.map((row) => (
+                  visibleRows.map((row, index) => (
                     <tr
                       key={row.id}
+                      style={{
+                        animationDelay: `${Math.min(index, 8) * 20}ms`,
+                      }}
                       className={cn(
-                        'transition-colors',
+                        'luma-row-enter transition-colors duration-150',
                         selectedIdSet.has(row.id)
                           ? 'bg-primary/3 hover:bg-primary/5'
                           : 'hover:bg-muted/30',

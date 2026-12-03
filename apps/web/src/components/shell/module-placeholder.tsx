@@ -62,7 +62,7 @@ export function ModulePlaceholder() {
 
   if (!meta) {
     return (
-      <Card>
+      <Card className="luma-panel-enter">
         <CardHeader>
           <CardTitle>Página não encontrada</CardTitle>
           <CardDescription>
@@ -83,7 +83,7 @@ export function ModulePlaceholder() {
 
   if (!clientAllowed || serverError) {
     return (
-      <Card>
+      <Card className="luma-panel-enter">
         <CardHeader className="flex flex-row items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-destructive/10 text-destructive">
             <LockKeyIcon size={20} weight="duotone" aria-hidden="true" />
@@ -120,7 +120,7 @@ export function ModulePlaceholder() {
           </p>
         </div>
 
-        <Card>
+        <Card className="luma-panel-enter">
           <CardHeader className="flex flex-row items-center gap-3">
             <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
               <UserCircleIcon size={24} weight="duotone" aria-hidden="true" />

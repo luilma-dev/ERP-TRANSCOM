@@ -71,7 +71,9 @@ test('autentica, exibe sidebar com os 6 menus, dashboard vazio e saída', async 
   await page.getByRole('link', { name: 'Despesas' }).first().click();
   await expect(page).toHaveURL(/\/financeiro\/despesas/);
   await expect(page.getByRole('heading', { name: 'Despesas' })).toBeVisible();
-  await expect(page.getByText(/Recapagem 2 pneus/)).toBeVisible();
+  await expect(
+    page.getByText('Nenhuma despesa cadastrada nesta sessão.'),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Nova despesa' }).click();
   await expect(

@@ -20,6 +20,9 @@ export type ParsedImportRow = {
   installment: string;
   description: string;
   details: string;
+  plate: string;
+  supplier: string;
+  category: string;
   status: 'PAGO' | 'EM_ABERTO';
   institution: PaymentInstitutionKey;
   paymentMethod: string;
@@ -331,30 +334,73 @@ function parseInstallmentCell(raw: string): {
   };
 }
 
-function mapBankToken(rawBank: string): {
+function mapBankToken(
+  rawBank: string,
+  subSection = '',
+): {
   institution: PaymentInstitutionKey | null;
   alert?: string;
   skipReason?: string;
   impliedMethod?: string;
+  fromExplicitBank: boolean;
 } {
   const trimmed = rawBank.trim();
-  if (!trimmed || trimmed === '-') {
-    return { institution: null, skipReason: 'Banco em branco' };
-  }
-
   const norm = stripAccents(trimmed);
 
   if (norm.includes('CANCELAD')) {
-    return { institution: null, skipReason: 'Cancelado' };
+    return {
+      institution: null,
+      skipReason: 'Cancelado',
+      fromExplicitBank: false,
+    };
   }
-  if (norm === 'ABERTO' || norm === 'EM ABERTO') {
-    return { institution: null, skipReason: 'Sem conta definida (em aberto)' };
+
+  if (
+    !trimmed ||
+    trimmed === '-' ||
+    norm === 'ABERTO' ||
+    norm === 'EM ABERTO'
+  ) {
+    const subNorm = stripAccents(subSection);
+    if (subNorm.includes('ITAU') || /9977\d|99564/.test(subNorm)) {
+      const isUnibanco = subNorm.includes('UNIBANCO') || /9977\d/.test(subNorm);
+      return {
+        institution: isUnibanco ? 'itau_unibanco' : 'itau',
+        impliedMethod: subNorm.includes('DEB')
+          ? 'Débito automático'
+          : undefined,
+        alert: 'Conta associada pela seção — Em aberto (revisar)',
+        fromExplicitBank: false,
+      };
+    }
+    if (subNorm.includes('BRADESCO')) {
+      return {
+        institution: 'bradesco',
+        impliedMethod: subNorm.includes('CARTAO')
+          ? 'Cartão de crédito'
+          : subNorm.includes('DEB')
+            ? 'Débito automático'
+            : undefined,
+        alert: 'Conta associada pela seção — Em aberto (revisar)',
+        fromExplicitBank: false,
+      };
+    }
+
+    return {
+      institution: null,
+      alert:
+        norm === 'ABERTO' || norm === 'EM ABERTO'
+          ? 'Marcado como Em aberto — definir conta financeira'
+          : 'Sem conta financeira — definir banco',
+      fromExplicitBank: false,
+    };
   }
 
   if (norm.includes('DINHEIRO') || norm.includes('ESPECIE')) {
     return {
       institution: 'dinheiro',
       impliedMethod: 'Dinheiro em espécie',
+      fromExplicitBank: true,
     };
   }
 
@@ -366,6 +412,7 @@ function mapBankToken(rawBank: string): {
     const exactMatch = norm.includes('99778-9') || norm.includes('99779-9');
     return {
       institution: 'itau_unibanco',
+      fromExplicitBank: true,
       alert:
         !exactMatch && /\d/.test(norm) && !norm.includes('UNIBANCO')
           ? `Conta "${trimmed}" associada a Itaú Unibanco`
@@ -380,6 +427,7 @@ function mapBankToken(rawBank: string): {
     const isExact99564 = norm.includes('99564-3') || norm.includes('99564.3');
     return {
       institution: 'itau',
+      fromExplicitBank: true,
       alert:
         !isExact99564 && /\d/.test(norm) && !norm.includes('ITAU')
           ? `Conta "${trimmed}" associada a Itaú`
@@ -392,6 +440,7 @@ function mapBankToken(rawBank: string): {
     return {
       institution: 'bradesco',
       impliedMethod: isCard ? 'Cartão de crédito' : undefined,
+      fromExplicitBank: true,
       alert: norm.includes('BRADECSCO')
         ? `Grafia "${trimmed}" associada a Bradesco`
         : undefined,
@@ -399,21 +448,22 @@ function mapBankToken(rawBank: string): {
   }
 
   if (norm.includes('BASA') || norm.includes('070.917')) {
-    return { institution: 'basa' };
+    return { institution: 'basa', fromExplicitBank: true };
   }
 
   if (norm === 'BB' || norm.includes('BANCO DO BRASIL')) {
-    return { institution: 'banco_do_brasil' };
+    return { institution: 'banco_do_brasil', fromExplicitBank: true };
   }
 
   if (norm.includes('CAIXA')) {
-    return { institution: 'caixa' };
+    return { institution: 'caixa', fromExplicitBank: true };
   }
 
   if (norm === 'CARTAO') {
     return {
       institution: 'bradesco',
       impliedMethod: 'Cartão de crédito',
+      fromExplicitBank: true,
       alert: 'Banco marcado como "CARTÃO" → revisar conta',
     };
   }
@@ -422,12 +472,14 @@ function mapBankToken(rawBank: string): {
     return {
       institution: 'bradesco',
       impliedMethod: 'Débito automático',
+      fromExplicitBank: true,
       alert: `Banco "${trimmed}" → revisar conta`,
     };
   }
 
   return {
     institution: null,
+    fromExplicitBank: false,
     skipReason: `Conta não reconhecida ("${trimmed}")`,
   };
 }
@@ -547,7 +599,10 @@ function mapHeaderColumns(cells: string[]): ColumnMap | null {
   const norms = cells.map(stripAccents);
   const hasDate = norms[0] === 'VENC' || norms[0] === 'DATA';
   const hasValue = norms[1] === 'VALOR';
-  if (!hasDate || !hasValue) return null;
+  const looksLikeMainHeader =
+    hasValue &&
+    norms.some((c) => ['DESC', 'PARC', 'PAR', 'PLACA', 'BANCO'].includes(c));
+  if ((!hasDate && !looksLikeMainHeader) || !hasValue) return null;
 
   const findIdx = (patterns: string[], fallback: number) => {
     const idx = norms.findIndex((c) => patterns.some((p) => c === p));
@@ -669,6 +724,14 @@ function finalizeBlockSummary(block: ParsedQuinzenaBlock): ParsedQuinzenaBlock {
   };
 }
 
+function cleanOptionalField(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const norm = stripAccents(trimmed);
+  if (['-', '--', 'S/N', 'S/P', 'S/C'].includes(norm)) return '';
+  return trimmed;
+}
+
 function buildDetailsString(
   plate: string,
   supplier: string,
@@ -676,23 +739,20 @@ function buildDetailsString(
   observation: string,
 ): string {
   const parts: string[] = [];
-  const cleanPlate = plate.trim();
-  if (
-    cleanPlate &&
-    !['S/N', 'S/P', '-', '--'].includes(stripAccents(cleanPlate))
-  ) {
+  const cleanPlate = cleanOptionalField(plate);
+  if (cleanPlate) {
     parts.push(cleanPlate.length <= 10 ? `Placa ${cleanPlate}` : cleanPlate);
   }
-  const cleanSupplier = supplier.trim();
-  if (cleanSupplier && cleanSupplier !== '-') {
+  const cleanSupplier = cleanOptionalField(supplier);
+  if (cleanSupplier) {
     parts.push(cleanSupplier);
   }
-  const cleanCategory = category.trim();
-  if (cleanCategory && cleanCategory !== '-') {
+  const cleanCategory = cleanOptionalField(category);
+  if (cleanCategory) {
     parts.push(cleanCategory);
   }
-  const cleanObs = observation.trim();
-  if (cleanObs && cleanObs !== '-') {
+  const cleanObs = cleanOptionalField(observation);
+  if (cleanObs) {
     parts.push(cleanObs);
   }
   return parts.join(' · ') || 'Importado da planilha';
@@ -823,9 +883,22 @@ export function parseExpenseSpreadsheet(
     const rawObs = cells[currentColumns.observation] ?? '';
 
     const amountCents = parseSpreadsheetAmountCents(rawAmount);
+    const cleanPlate = cleanOptionalField(rawPlate);
+    const cleanSupplier = cleanOptionalField(rawSupplier);
+    const cleanCategory = cleanOptionalField(rawCategory);
+    const cleanObs = cleanOptionalField(rawObs);
+
     if (amountCents === null) {
-      // Pula linhas puramente vazias ou canceladas sem valor
-      if (!rawDesc.trim() && !rawDate.trim()) return;
+      // Ignora linhas puramente de calendário vazio (apenas data, sem descrição/dados)
+      const hasAnyContent = Boolean(
+        rawDesc.trim() ||
+        cleanPlate ||
+        cleanSupplier ||
+        cleanCategory ||
+        rawBank.trim() ||
+        cleanObs,
+      );
+      if (!hasAnyContent) return;
       block.rows.push({
         rowKey: `${block.blockId}-line-${index + 1}`,
         lineNumber: index + 1,
@@ -839,14 +912,17 @@ export function parseExpenseSpreadsheet(
         isPersonalAccount: currentSubSection.includes('Conta pessoal'),
         isDuplicateWarning: false,
         rawBank,
-        rawObservation: rawObs,
+        rawObservation: cleanObs,
         dueDate: parseSpreadsheetDate(rawDate, fallbackYear).iso,
         amountCents: 0,
         installment: '1/1',
         description: rawDesc.trim() || '(Sem descrição)',
         details: buildDetailsString(rawPlate, rawSupplier, rawCategory, rawObs),
+        plate: cleanPlate,
+        supplier: cleanSupplier,
+        category: cleanCategory,
         status: 'EM_ABERTO',
-        institution: 'itau',
+        institution: 'a_definir',
         paymentMethod: 'Boleto',
         explicitPaymentMethod: false,
         paidDate: null,
@@ -854,7 +930,7 @@ export function parseExpenseSpreadsheet(
       return;
     }
 
-    const bankResult = mapBankToken(rawBank);
+    const bankResult = mapBankToken(rawBank, currentSubSection);
     const alerts: string[] = [];
 
     if (bankResult.alert) alerts.push(bankResult.alert);
@@ -874,7 +950,14 @@ export function parseExpenseSpreadsheet(
       alerts.push('Pago por conta pessoal — revisar');
     }
 
-    const hasBankAccount = bankResult.institution !== null && !isCanceled;
+    const hasExplicitPaidSignal =
+      /\bPG\b|\bPAG\b|\bPAGO\b|\bCOMPENSADO\b|DEBITO EM CONTA|\bDEB\.?\s*CONTA\b/.test(
+        obsNorm,
+      );
+    const hasBankAccount =
+      (bankResult.fromExplicitBank || hasExplicitPaidSignal) &&
+      bankResult.institution !== null &&
+      !isCanceled;
     const paymentStatus = detectPaymentStatus(
       rawObs,
       dateResult.iso,
@@ -884,7 +967,7 @@ export function parseExpenseSpreadsheet(
     const methodInfo = detectExplicitMethod(
       rawObs,
       rawCategory,
-      rawDesc,
+      `${rawDesc} ${rawPlate}`,
       bankResult.impliedMethod,
     );
 
@@ -898,7 +981,7 @@ export function parseExpenseSpreadsheet(
     const duplicateKey = `${dateResult.iso}|${amountCents}|${stripAccents(description)}|${stripAccents(installmentResult.value)}`;
     const isDuplicateWarning = existingKeys.has(duplicateKey);
 
-    const resolvedInstitution = bankResult.institution ?? 'itau';
+    const resolvedInstitution = bankResult.institution ?? 'a_definir';
 
     block.rows.push({
       rowKey: `${block.blockId}-line-${index + 1}`,
@@ -910,12 +993,15 @@ export function parseExpenseSpreadsheet(
       isPersonalAccount: isPersonal,
       isDuplicateWarning,
       rawBank,
-      rawObservation: rawObs,
+      rawObservation: cleanObs,
       dueDate: dateResult.iso,
       amountCents,
       installment: installmentResult.value,
       description,
       details: buildDetailsString(rawPlate, rawSupplier, rawCategory, rawObs),
+      plate: cleanPlate,
+      supplier: cleanSupplier,
+      category: cleanCategory,
       status: paymentStatus.status,
       institution: resolvedInstitution,
       paymentMethod: methodInfo.method,

@@ -14,10 +14,14 @@ import { cn } from '@/lib/utils';
 export type CustomSelectOption<T extends string> = {
   value: T;
   label: string;
+  triggerLabel?: string;
   icon?: ReactNode;
+  triggerIcon?: ReactNode;
+  triggerContent?: ReactNode;
 };
 
 type PortalMenuPosition = {
+  fixed: boolean;
   openUp: boolean;
   alignRight: boolean;
   top: number;
@@ -31,7 +35,10 @@ const fieldTriggerClass =
   'luma-input h-11 w-full min-w-0 rounded-3xl px-4 text-[15px] text-foreground transition-[color,border-color,background-color] outline-none placeholder:text-muted-foreground/55 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
 
 const pillTriggerClass =
-  'h-9 min-w-0 rounded-full bg-card px-3.5 text-xs font-medium text-foreground shadow-xs transition-colors outline-none hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-primary/35';
+  'h-9 min-w-0 rounded-full bg-card px-3.5 text-xs font-medium text-foreground shadow-xs transition-[color,background-color,transform] duration-150 outline-none hover:bg-card/90 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/35';
+
+const chipTriggerClass =
+  'min-w-0 rounded-full text-xs font-medium transition-[filter,background-color,transform] duration-150 active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-primary/35';
 
 function normalizeSearchText(text: string): string {
   return text
@@ -58,6 +65,7 @@ export function CustomSelect<T extends string>({
   hideTriggerIcon = false,
   hideCaret = false,
   portalContainer,
+  portalToBody = false,
   triggerClassName,
   menuClassName,
 }: {
@@ -66,7 +74,7 @@ export function CustomSelect<T extends string>({
   value: T;
   options: CustomSelectOption<T>[];
   onChange: (next: T) => void;
-  variant?: 'field' | 'pill';
+  variant?: 'field' | 'pill' | 'chip';
   prefixLabel?: string;
   prefixIcon?: ReactNode;
   hoverOpen?: boolean;
@@ -74,6 +82,7 @@ export function CustomSelect<T extends string>({
   hideTriggerIcon?: boolean;
   hideCaret?: boolean;
   portalContainer?: HTMLElement | null;
+  portalToBody?: boolean;
   triggerClassName?: string;
   menuClassName?: string;
 }) {
@@ -89,7 +98,8 @@ export function CustomSelect<T extends string>({
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedByHoverRef = useRef(false);
 
-  const allowHoverOpen = hoverOpen ?? variant === 'field';
+  const isCompactMenu = variant !== 'field';
+  const allowHoverOpen = hoverOpen ?? !isCompactMenu;
 
   const selectedIndex = Math.max(
     0,
@@ -126,7 +136,8 @@ export function CustomSelect<T extends string>({
   }, []);
 
   useEffect(() => {
-    if (!open || !portalContainer) return;
+    const scrollTarget = portalContainer ?? (portalToBody ? window : null);
+    if (!open || !scrollTarget) return;
 
     function handleScroll(event: Event) {
       if (menuRef.current?.contains(event.target as Node)) return;
@@ -135,11 +146,11 @@ export function CustomSelect<T extends string>({
       setOpen(false);
     }
 
-    portalContainer.addEventListener('scroll', handleScroll, true);
+    scrollTarget.addEventListener('scroll', handleScroll, true);
     return () => {
-      portalContainer.removeEventListener('scroll', handleScroll, true);
+      scrollTarget.removeEventListener('scroll', handleScroll, true);
     };
-  }, [open, portalContainer]);
+  }, [open, portalContainer, portalToBody]);
 
   useEffect(() => {
     if (!open) return;
@@ -150,10 +161,11 @@ export function CustomSelect<T extends string>({
     if (disabled) return;
     clearCloseTimer();
     const triggerRect = rootRef.current?.getBoundingClientRect();
+    const estimatedHeight = Math.min(options.length * 36 + 18, 320);
     const spaceBelow = triggerRect
       ? window.innerHeight - triggerRect.bottom
       : 320;
-    const shouldOpenUp = spaceBelow < 320;
+    const shouldOpenUp = spaceBelow < estimatedHeight;
     setOpenUp(shouldOpenUp);
 
     if (portalContainer && triggerRect) {
@@ -163,6 +175,7 @@ export function CustomSelect<T extends string>({
       const alignRight = leftOffset + estimatedWidth > containerRect.width - 16;
 
       setPortalPos({
+        fixed: false,
         openUp: shouldOpenUp,
         alignRight,
         top: triggerRect.bottom - containerRect.top + 6,
@@ -170,6 +183,21 @@ export function CustomSelect<T extends string>({
           containerRect.height - (triggerRect.top - containerRect.top) + 6,
         left: leftOffset,
         right: containerRect.width - (triggerRect.right - containerRect.left),
+        minWidth: triggerRect.width,
+      });
+    } else if (portalToBody && triggerRect) {
+      const estimatedWidth = Math.max(triggerRect.width, 196);
+      const alignRight =
+        triggerRect.left + estimatedWidth > window.innerWidth - 16;
+
+      setPortalPos({
+        fixed: true,
+        openUp: shouldOpenUp,
+        alignRight,
+        top: triggerRect.bottom + 6,
+        bottom: window.innerHeight - triggerRect.top + 6,
+        left: triggerRect.left,
+        right: window.innerWidth - triggerRect.right,
         minWidth: triggerRect.width,
       });
     } else {
@@ -314,7 +342,8 @@ export function CustomSelect<T extends string>({
     }
   }
 
-  const isOpeningUp = portalContainer ? Boolean(portalPos?.openUp) : openUp;
+  const isOpeningUp =
+    portalContainer || portalToBody ? Boolean(portalPos?.openUp) : openUp;
 
   const listbox = (
     <ul
@@ -324,7 +353,7 @@ export function CustomSelect<T extends string>({
       className={cn(
         'flex max-h-80 flex-col overflow-y-auto bg-popover',
         isOpeningUp ? 'luma-popover-enter-up' : 'luma-popover-enter',
-        variant === 'pill'
+        isCompactMenu
           ? 'w-max min-w-44 gap-px rounded-xl border border-border/80 p-1 shadow-lg'
           : 'luma-popover-shadow w-full gap-0.5 rounded-xl p-1.5',
         menuClassName,
@@ -347,7 +376,7 @@ export function CustomSelect<T extends string>({
               onClick={() => selectAndClose(opt.value)}
               className={cn(
                 'flex w-full cursor-pointer items-center justify-between gap-3 text-left transition-colors',
-                variant === 'pill'
+                isCompactMenu
                   ? 'rounded-lg px-2 py-1.5 text-[13px]'
                   : 'rounded-lg px-2.5 py-2 text-[14px]',
                 selected
@@ -360,7 +389,7 @@ export function CustomSelect<T extends string>({
               <span
                 className={cn(
                   'flex min-w-0 items-center',
-                  variant === 'pill' ? 'gap-2' : 'gap-2.5',
+                  isCompactMenu ? 'gap-2' : 'gap-2.5',
                 )}
               >
                 {opt.icon}
@@ -368,10 +397,10 @@ export function CustomSelect<T extends string>({
               </span>
               {selected && (
                 <CheckIcon
-                  size={variant === 'pill' ? 13 : 15}
+                  size={isCompactMenu ? 13 : 15}
                   weight="bold"
                   aria-hidden="true"
-                  className="shrink-0 text-primary"
+                  className="luma-check-pop shrink-0 text-primary"
                 />
               )}
             </button>
@@ -381,10 +410,14 @@ export function CustomSelect<T extends string>({
     </ul>
   );
 
+  const portalTarget =
+    portalContainer ??
+    (portalToBody && typeof document !== 'undefined' ? document.body : null);
+
   const portalStyle: CSSProperties | undefined = portalPos
     ? {
-        position: 'absolute',
-        zIndex: 40,
+        position: portalPos.fixed ? 'fixed' : 'absolute',
+        zIndex: portalPos.fixed ? 60 : 40,
         minWidth: portalPos.minWidth,
         ...(portalPos.openUp
           ? { bottom: portalPos.bottom }
@@ -401,7 +434,7 @@ export function CustomSelect<T extends string>({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onKeyDown={handleKeyDown}
-      className={cn('relative', variant === 'pill' && 'inline-block')}
+      className={cn('relative', isCompactMenu && 'inline-block')}
     >
       <button
         ref={triggerRef}
@@ -413,30 +446,38 @@ export function CustomSelect<T extends string>({
         aria-label={label}
         onClick={handleToggle}
         className={cn(
-          variant === 'pill' ? pillTriggerClass : fieldTriggerClass,
+          variant === 'chip'
+            ? chipTriggerClass
+            : variant === 'pill'
+              ? pillTriggerClass
+              : fieldTriggerClass,
           'flex items-center justify-between gap-2 text-left',
           disabled ? 'cursor-default opacity-70' : 'cursor-pointer',
           triggerClassName,
         )}
       >
-        <span
-          className={cn(
-            'flex min-w-0 items-center',
-            variant === 'pill' ? 'gap-2' : 'gap-2.5',
-          )}
-        >
-          {prefixIcon}
-          {prefixLabel && (
-            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
-              {prefixLabel}
+        {current?.triggerContent ?? (
+          <span
+            className={cn(
+              'flex min-w-0 items-center',
+              isCompactMenu ? 'gap-2' : 'gap-2.5',
+            )}
+          >
+            {prefixIcon}
+            {prefixLabel && (
+              <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                {prefixLabel}
+              </span>
+            )}
+            {!hideTriggerIcon && (current?.triggerIcon ?? current?.icon)}
+            <span className="truncate">
+              {current?.triggerLabel ?? current?.label}
             </span>
-          )}
-          {!hideTriggerIcon && current?.icon}
-          <span className="truncate">{current?.label}</span>
-        </span>
+          </span>
+        )}
         {!disabled && !hideCaret && (
           <CaretDownIcon
-            size={variant === 'pill' ? 12 : 13}
+            size={isCompactMenu ? 12 : 13}
             aria-hidden="true"
             className={cn(
               'shrink-0 text-muted-foreground transition-transform',
@@ -447,10 +488,16 @@ export function CustomSelect<T extends string>({
       </button>
 
       {open &&
-        (portalContainer && portalPos ? (
+        (portalTarget && portalPos ? (
           createPortal(
-            <div style={portalStyle}>{listbox}</div>,
-            portalContainer,
+            <div
+              style={portalStyle}
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+            >
+              {listbox}
+            </div>,
+            portalTarget,
           )
         ) : (
           <div

@@ -46,7 +46,7 @@ export function AppHeader({
   theme: 'light' | 'dark';
   onToggleCollapse: () => void;
   onOpenMobile: () => void;
-  onToggleTheme: () => void;
+  onToggleTheme: (origin?: { x: number; y: number }) => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -233,18 +233,43 @@ export function AppHeader({
 
         <button
           type="button"
-          onClick={onToggleTheme}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            onToggleTheme({
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+            });
+          }}
           aria-label={
             theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'
           }
           title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
           className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
         >
-          {theme === 'dark' ? (
-            <SunIcon size={18} weight="regular" aria-hidden="true" />
-          ) : (
-            <MoonIcon size={18} weight="regular" aria-hidden="true" />
-          )}
+          <span className="relative grid size-[18px] place-items-center">
+            <SunIcon
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className={cn(
+                'absolute transition-all duration-300 ease-out motion-reduce:transition-none',
+                theme === 'dark'
+                  ? 'scale-100 rotate-0 opacity-100'
+                  : 'scale-50 -rotate-90 opacity-0',
+              )}
+            />
+            <MoonIcon
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className={cn(
+                'absolute transition-all duration-300 ease-out motion-reduce:transition-none',
+                theme === 'dark'
+                  ? 'scale-50 rotate-90 opacity-0'
+                  : 'scale-100 rotate-0 opacity-100',
+              )}
+            />
+          </span>
         </button>
 
         <div className="relative">

@@ -145,8 +145,10 @@ export const navigationGroups: NavGroup[] = [
       {
         href: '/financeiro/licenciamento',
         label: 'Licenciamento',
-        available: false,
-        phaseNote: 'Aba estrutural · ainda não funcional nesta etapa',
+        available: true,
+        phaseNote:
+          'Acompanhamento de vencimentos do IPVA e licenciamento da frota',
+        keywords: ['ipva', 'licenciamento', 'placas', 'frota', 'cotas'],
       },
       {
         href: '/financeiro/seguro',
