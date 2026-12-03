@@ -42,7 +42,10 @@ import { StatusChip } from '@/components/ui/status-chip';
 import { apiRequest, errorMessage } from '@/lib/identity';
 import {
   calculateDaysToDue,
+  clearFictitiousExpensesDemo,
   DEFAULT_EXPENSES_JSON,
+  hasFictitiousExpensesDemo,
+  loadFictitiousExpensesDemo,
   parseExpensesRaw,
   readExpensesRaw,
   subscribeExpenses,
@@ -203,14 +206,35 @@ export function ExpensesScreen() {
   const clientAllowed = canSeeGroup(financeGroup, account);
 
   const [serverError, setServerError] = useState('');
+  const urlQuery = searchParams.get('q') ?? '';
   const expensesRaw = useSyncExternalStore(
     subscribeExpenses,
     readExpensesRaw,
     () => DEFAULT_EXPENSES_JSON,
   );
-  const expenses = useMemo(() => parseExpensesRaw(expensesRaw), [expensesRaw]);
+  const storedExpenses = useMemo(
+    () => parseExpensesRaw(expensesRaw),
+    [expensesRaw],
+  );
+  const expenses = useMemo(
+    () =>
+      storedExpenses.map((row) => ({
+        ...row,
+        daysToDue: calculateDaysToDue(row.dueDate, row.status),
+      })),
+    [storedExpenses],
+  );
+  const hasDemoExpenses = hasFictitiousExpensesDemo(storedExpenses);
   const setExpenses = updateStoredExpenses;
-  const [query, setQuery] = useState('');
+  const [queryState, setQueryState] = useState<{
+    baseUrlQuery: string;
+    text: string;
+  }>({ baseUrlQuery: urlQuery, text: urlQuery });
+  const query =
+    urlQuery !== queryState.baseUrlQuery ? urlQuery : queryState.text;
+  function setQuery(nextText: string) {
+    setQueryState({ baseUrlQuery: urlQuery, text: nextText });
+  }
   const [sortKey, setSortKey] = useState<SortKey>('dueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -399,7 +423,9 @@ export function ExpensesScreen() {
     (acc, row) => acc + row.amountCents,
     0,
   );
-  const activeFilters = [...searchParams.entries()];
+  const activeFilters = [...searchParams.entries()].filter(
+    ([key]) => key !== 'q',
+  );
 
   function clearSelection() {
     setSelectedIds([]);
@@ -621,8 +647,18 @@ export function ExpensesScreen() {
               placeholder="Filtro rápido..."
               title="Busque por descrição, placa, banco, meio, valor, data ou status (Esc limpa)"
               aria-label="Filtro rápido de despesas"
-              className="h-9 pl-9 text-xs"
+              className={cn('h-9 pl-9 text-xs', query && 'pr-8')}
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Limpar busca"
+                className="luma-panel-enter absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-90"
+              >
+                <XIcon size={11} weight="bold" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </CardHeader>
 
@@ -713,9 +749,26 @@ export function ExpensesScreen() {
                       colSpan={11}
                       className="luma-panel-enter px-5 py-12 text-center text-sm text-muted-foreground"
                     >
-                      {expenses.length === 0
-                        ? 'Nenhuma despesa cadastrada nesta sessão.'
-                        : 'Nenhuma despesa encontrada para os filtros aplicados.'}
+                      {expenses.length === 0 ? (
+                        <div className="flex flex-col items-center gap-3">
+                          <span>Nenhuma despesa cadastrada nesta sessão.</span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              loadFictitiousExpensesDemo();
+                              showToast(
+                                'Parcelas fictícias carregadas para demonstração no sino.',
+                              );
+                            }}
+                          >
+                            Carregar exemplo fictício
+                          </Button>
+                        </div>
+                      ) : (
+                        'Nenhuma despesa encontrada para os filtros aplicados.'
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -862,9 +915,27 @@ export function ExpensesScreen() {
             <span>
               Mostrando {visibleRows.length} de {expenses.length} despesas
             </span>
-            <span className="font-medium tracking-tight text-foreground">
-              Total listado: {formatCurrencyCents(visibleTotalCents)}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {hasDemoExpenses && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFictitiousExpensesDemo();
+                    showToast(
+                      'Parcelas fictícias de exemplo removidas.',
+                      'info',
+                    );
+                  }}
+                  className="luma-panel-enter inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 hover:text-foreground active:scale-[0.97]"
+                >
+                  <XIcon size={11} weight="bold" aria-hidden="true" />
+                  Limpar exemplo
+                </button>
+              )}
+              <span className="font-medium tracking-tight text-foreground">
+                Total listado: {formatCurrencyCents(visibleTotalCents)}
+              </span>
+            </div>
           </div>
         </CardContent>
       </Card>

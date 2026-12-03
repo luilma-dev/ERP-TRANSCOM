@@ -85,6 +85,149 @@ export function calculateDaysToDue(
   return Math.round((dueUtc - todayUtc) / 86_400_000);
 }
 
+export const DEMO_EXPENSE_ID_PREFIX = 'demo-expense:';
+
+function getTodayIsoLocal(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysIsoLocal(baseIso: string, deltaDays: number): string {
+  const parts = baseIso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return baseIso;
+  const date = new Date(
+    Date.UTC(parts[0], parts[1] - 1, parts[2]) + deltaDays * 86_400_000,
+  );
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Gera parcelas e contas estritamente fictícias ancoradas na data informada
+ * para demonstrar vencimento atrasado, vencendo hoje, próximo (<= 7 dias),
+ * futuro (> 7 dias) e item já quitado.
+ */
+export function buildFictitiousExpensesDemo(todayIso: string): StoredExpense[] {
+  const overdueDue = addDaysIsoLocal(todayIso, -2);
+  const todayDue = todayIso;
+  const soonDue = addDaysIsoLocal(todayIso, 3);
+  const futureDue = addDaysIsoLocal(todayIso, 22);
+  const paidDate = addDaysIsoLocal(todayIso, -10);
+
+  return [
+    {
+      id: `${DEMO_EXPENSE_ID_PREFIX}parcela-vencida`,
+      dueDate: overdueDue,
+      amountCents: 185000,
+      installment: '1/3',
+      description: 'Manutenção frota (Exemplo)',
+      details: 'Placa AAA1A01 · Oficina fictícia',
+      status: 'EM_ABERTO',
+      daysToDue: -2,
+      discountCents: 0,
+      interestCents: 0,
+      fineCents: 0,
+      paidAmountCents: 0,
+      paidDate: null,
+      institution: 'itau',
+      paymentMethod: 'Boleto bancário',
+      paymentForm: 'Itaú (99564-3) / Boleto',
+    },
+    {
+      id: `${DEMO_EXPENSE_ID_PREFIX}parcela-hoje`,
+      dueDate: todayDue,
+      amountCents: 94000,
+      installment: '2/4',
+      description: 'Seguro carga (Exemplo)',
+      details: 'Seguradora fictícia · Boleto',
+      status: 'EM_ABERTO',
+      daysToDue: 0,
+      discountCents: 0,
+      interestCents: 0,
+      fineCents: 0,
+      paidAmountCents: 0,
+      paidDate: null,
+      institution: 'banco_do_brasil',
+      paymentMethod: 'Boleto bancário',
+      paymentForm: 'BB (93135-7) / Boleto',
+    },
+    {
+      id: `${DEMO_EXPENSE_ID_PREFIX}parcela-breve`,
+      dueDate: soonDue,
+      amountCents: 312000,
+      installment: '3/3',
+      description: 'Abastecimento diesel (Exemplo)',
+      details: 'Placa BBB2B42 · Posto fictício',
+      status: 'EM_ABERTO',
+      daysToDue: 3,
+      discountCents: 0,
+      interestCents: 0,
+      fineCents: 0,
+      paidAmountCents: 0,
+      paidDate: null,
+      institution: 'itau_unibanco',
+      paymentMethod: 'PIX',
+      paymentForm: 'Itaú Unibanco (99779-9) / PIX',
+    },
+    {
+      id: `${DEMO_EXPENSE_ID_PREFIX}parcela-futura`,
+      dueDate: futureDue,
+      amountCents: 240000,
+      installment: '1/2',
+      description: 'Recapagem pneus (Exemplo)',
+      details: 'Placa CCC3C55 · Borracharia fictícia',
+      status: 'EM_ABERTO',
+      daysToDue: 22,
+      discountCents: 0,
+      interestCents: 0,
+      fineCents: 0,
+      paidAmountCents: 0,
+      paidDate: null,
+      institution: 'a_definir',
+      paymentMethod: 'A definir',
+      paymentForm: 'A definir',
+    },
+    {
+      id: `${DEMO_EXPENSE_ID_PREFIX}parcela-paga`,
+      dueDate: paidDate,
+      amountCents: 68000,
+      installment: '1/1',
+      description: 'Pedágio mensal (Exemplo)',
+      details: 'Fatura fictícia · Quitado',
+      status: 'PAGO',
+      daysToDue: 0,
+      discountCents: 0,
+      interestCents: 0,
+      fineCents: 0,
+      paidAmountCents: 68000,
+      paidDate,
+      institution: 'banco_do_brasil',
+      paymentMethod: 'Débito automático',
+      paymentForm: 'BB (93135-7) / Débito',
+    },
+  ];
+}
+
+export function hasFictitiousExpensesDemo(expenses: StoredExpense[]): boolean {
+  return expenses.some((item) => item.id.startsWith(DEMO_EXPENSE_ID_PREFIX));
+}
+
+export function loadFictitiousExpensesDemo() {
+  const demoItems = buildFictitiousExpensesDemo(getTodayIsoLocal());
+  return appendExpensesWithoutDuplicates(demoItems);
+}
+
+export function clearFictitiousExpensesDemo() {
+  updateStoredExpenses((prev) =>
+    prev.filter((item) => !item.id.startsWith(DEMO_EXPENSE_ID_PREFIX)),
+  );
+}
+
 /**
  * Adiciona despesas garantindo identidade única pelo `id` de origem,
  * impedindo duplicidade ao lançar novamente o mesmo evento financeiro.

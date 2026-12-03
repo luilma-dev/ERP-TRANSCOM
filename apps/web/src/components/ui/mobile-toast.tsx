@@ -85,13 +85,13 @@ function MobileToastCard({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={cn(
-        'luma-toast-surface pointer-events-auto flex w-fit max-w-[min(94vw,34rem)] min-w-[min(88vw,20rem)] items-center gap-3 rounded-lg bg-card py-2.5 pr-3 pl-3.5 text-card-foreground motion-reduce:animate-none',
+        'luma-toast-surface pointer-events-auto flex w-fit max-w-[min(94vw,34rem)] min-w-[min(88vw,20rem)] items-center gap-3 rounded-full bg-card py-2 pr-2.5 pl-2.5 text-card-foreground motion-reduce:animate-none',
         closing ? 'luma-toast-exit' : 'luma-toast-enter',
       )}
     >
       <span
         className={cn(
-          'luma-toast-icon-pop grid size-7 shrink-0 place-items-center rounded-md motion-reduce:animate-none',
+          'luma-toast-icon-pop grid size-7 shrink-0 place-items-center rounded-full motion-reduce:animate-none',
           isSuccess ? 'status-pill-paid' : 'bg-primary/10 text-primary',
         )}
       >
@@ -110,7 +110,7 @@ function MobileToastCard({
         type="button"
         onClick={startExit}
         aria-label="Fechar notificação"
-        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground/75 transition-colors hover:bg-muted hover:text-foreground"
+        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground/75 transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-90"
       >
         <XIcon size={14} weight="bold" aria-hidden="true" />
       </button>

@@ -20,7 +20,7 @@ type VehicleFormBodyProps = {
   initialVehicle: TrackedVehicle | null;
   calendar: LicensingCalendar;
   existingPlates: Set<string>;
-  onSave: (plate: string, label: string) => void;
+  onSave: (plate: string) => void;
   onClose: () => void;
 };
 
@@ -32,7 +32,6 @@ function VehicleFormBody({
   onClose,
 }: VehicleFormBodyProps) {
   const [plateInput, setPlateInput] = useState(initialVehicle?.plate ?? '');
-  const [labelInput, setLabelInput] = useState(initialVehicle?.label ?? '');
   const [error, setError] = useState('');
 
   const normalized = normalizePlate(plateInput);
@@ -51,12 +50,13 @@ function VehicleFormBody({
       return;
     }
 
-    if (!isEditing && existingPlates.has(normalized)) {
+    const unchanged = isEditing && normalized === initialVehicle?.plate;
+    if (!unchanged && existingPlates.has(normalized)) {
       setError('Esta placa já está cadastrada no acompanhamento.');
       return;
     }
 
-    onSave(normalized, labelInput.trim());
+    onSave(normalized);
     onClose();
   }
 
@@ -69,7 +69,7 @@ function VehicleFormBody({
           </div>
           <div>
             <Dialog.Title className="text-base font-semibold tracking-tight text-foreground">
-              {isEditing ? 'Editar veículo' : 'Adicionar placa'}
+              {isEditing ? 'Editar placa' : 'Adicionar placa'}
             </Dialog.Title>
             <Dialog.Description className="text-xs text-muted-foreground">
               As datas do calendário {calendar.year} são calculadas pelo final
@@ -93,7 +93,6 @@ function VehicleFormBody({
           <Input
             id="licensing-plate-input"
             value={plateInput}
-            disabled={isEditing}
             maxLength={8}
             placeholder="Ex.: AAA1A01"
             onChange={(event) => {
@@ -102,22 +101,6 @@ function VehicleFormBody({
             }}
             aria-invalid={Boolean(error)}
             className="uppercase tabular-nums"
-          />
-        </div>
-
-        <div className="grid gap-1.5">
-          <Label htmlFor="licensing-label-input">
-            Identificação / apelido{' '}
-            <span className="font-normal text-muted-foreground">
-              (opcional)
-            </span>
-          </Label>
-          <Input
-            id="licensing-label-input"
-            value={labelInput}
-            maxLength={60}
-            placeholder="Ex.: Caminhão baú 01, Cavalo mecânico..."
-            onChange={(event) => setLabelInput(event.currentTarget.value)}
           />
         </div>
 
@@ -217,7 +200,7 @@ export function LicensingVehicleDialog({
   calendar: LicensingCalendar;
   existingPlates: Set<string>;
   onOpenChange: (nextOpen: boolean) => void;
-  onSave: (plate: string, label: string) => void;
+  onSave: (plate: string) => void;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

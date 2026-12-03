@@ -20,20 +20,18 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { errorMessage, identityRequest, type Account } from '@/lib/identity';
 import { findRouteMeta, type NavGroup } from '@/lib/navigation';
+import type { HeaderNotification } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
-
-export type HeaderNotification = {
-  id: string;
-  title: string;
-  detail: string;
-  href: string;
-};
 
 export function AppHeader({
   account,
   groups,
   collapsed,
   notifications,
+  canSeeFinanceNotifications = false,
+  hasDemoNotifications = false,
+  onLoadDemoNotifications,
+  onClearDemoNotifications,
   theme,
   onToggleCollapse,
   onOpenMobile,
@@ -43,6 +41,10 @@ export function AppHeader({
   groups: NavGroup[];
   collapsed: boolean;
   notifications: HeaderNotification[];
+  canSeeFinanceNotifications?: boolean;
+  hasDemoNotifications?: boolean;
+  onLoadDemoNotifications?: () => void;
+  onClearDemoNotifications?: () => void;
   theme: 'light' | 'dark';
   onToggleCollapse: () => void;
   onOpenMobile: () => void;
@@ -287,43 +289,109 @@ export function AppHeader({
             {notifications.length > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-2 right-2 size-2 rounded-full bg-primary"
+                className={cn(
+                  'luma-check-pop absolute top-2 right-2 size-2 rounded-full',
+                  notifications.some((n) => n.tone === 'danger')
+                    ? 'bg-destructive'
+                    : 'bg-primary',
+                )}
               />
             )}
           </button>
 
           {notifOpen && (
-            <div className="luma-popover-enter absolute top-11 right-0 z-40 w-80 origin-top-right rounded-3xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
+            <div className="luma-popover-enter absolute top-11 right-0 z-40 w-88 max-w-[calc(100vw-2rem)] origin-top-right rounded-3xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
               <div className="mb-2 flex items-center justify-between px-1">
                 <span className="text-xs font-semibold">Notificações</span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                   {notifications.length}
                 </span>
               </div>
               {notifications.length === 0 ? (
-                <p className="rounded-2xl bg-muted/60 px-3 py-3 text-xs text-muted-foreground">
-                  Nenhuma notificação pendente no momento.
-                </p>
+                <div className="grid gap-2.5 rounded-2xl bg-muted/60 px-3 py-3 text-xs text-muted-foreground">
+                  <p>Nenhuma notificação pendente no momento.</p>
+                  {canSeeFinanceNotifications && onLoadDemoNotifications && (
+                    <button
+                      type="button"
+                      onClick={onLoadDemoNotifications}
+                      className="inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-full bg-card px-3 text-xs font-medium text-foreground shadow-xs transition-[background-color,transform] duration-150 hover:bg-accent active:scale-[0.98]"
+                    >
+                      Carregar exemplo fictício
+                    </button>
+                  )}
+                </div>
               ) : (
-                <ul className="grid gap-1">
-                  {notifications.map((notif) => (
-                    <li key={notif.id}>
-                      <Link
-                        href={notif.href}
-                        onClick={() => setNotifOpen(false)}
-                        className="grid gap-0.5 rounded-2xl px-3 py-2 text-xs transition-colors hover:bg-accent"
+                <ul className="grid max-h-72 gap-1 overflow-y-auto pr-0.5">
+                  {notifications.map((notif, index) => {
+                    const pillClass =
+                      notif.tone === 'danger'
+                        ? 'status-pill-danger'
+                        : notif.tone === 'open'
+                          ? 'status-pill-open'
+                          : 'status-pill-info';
+
+                    return (
+                      <li
+                        key={notif.id}
+                        style={{
+                          animationDelay: `${Math.min(index, 6) * 24}ms`,
+                        }}
+                        className="luma-row-enter"
                       >
-                        <span className="font-semibold text-foreground">
-                          {notif.title}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {notif.detail}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
+                        <Link
+                          href={notif.href}
+                          onClick={() => setNotifOpen(false)}
+                          className="grid gap-1 rounded-2xl px-3 py-2 text-xs transition-colors hover:bg-accent"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="leading-snug font-semibold text-foreground">
+                              {notif.title}
+                            </span>
+                            <span
+                              className={cn(
+                                'inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-medium whitespace-nowrap',
+                                pillClass,
+                              )}
+                            >
+                              {notif.badgeLabel}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            {notif.detail}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
+              {canSeeFinanceNotifications &&
+                (notifications.length > 0 || hasDemoNotifications) && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 px-1 pt-2.5 text-[11px] text-muted-foreground">
+                    <span className="leading-snug">
+                      Contas até 7 dias e IPVA na janela
+                    </span>
+                    {hasDemoNotifications
+                      ? onClearDemoNotifications && (
+                          <button
+                            type="button"
+                            onClick={onClearDemoNotifications}
+                            className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-muted px-2.5 font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/80 active:scale-[0.97]"
+                          >
+                            Limpar exemplo
+                          </button>
+                        )
+                      : onLoadDemoNotifications && (
+                          <button
+                            type="button"
+                            onClick={onLoadDemoNotifications}
+                            className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-primary/10 px-2.5 font-medium text-primary transition-[background-color,transform] duration-150 hover:bg-primary/15 active:scale-[0.97]"
+                          >
+                            Testar exemplo
+                          </button>
+                        )}
+                  </div>
+                )}
             </div>
           )}
         </div>

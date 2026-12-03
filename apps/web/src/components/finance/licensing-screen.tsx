@@ -295,22 +295,22 @@ export function LicensingScreen() {
     return counts;
   }, [state.vehicles, activeCalendar]);
 
-  function handleSaveVehicle(plate: string, label: string) {
+  function handleSaveVehicle(plate: string) {
     if (editingVehicle) {
       updateStoredLicensing((prev) => ({
         ...prev,
         vehicles: prev.vehicles.map((v) =>
-          v.id === editingVehicle.id ? { ...v, label } : v,
+          v.id === editingVehicle.id ? { ...v, plate } : v,
         ),
       }));
-      showToast(`Veículo ${plate} atualizado.`);
+      showToast(`Placa ${plate} atualizada.`);
       return;
     }
 
     const newVehicle: TrackedVehicle = {
       id: `veh-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       plate,
-      label,
+      label: '',
       trackingByYear: {},
     };
     updateStoredLicensing((prev) => ({
@@ -826,10 +826,7 @@ export function LicensingScreen() {
                           className="luma-row-enter transition-colors duration-150 hover:bg-muted/30"
                         >
                           <td className="py-3 pr-3 pl-5 align-middle whitespace-nowrap">
-                            <span
-                              title={vehicle.label || undefined}
-                              className="font-semibold tracking-[0.02em] text-foreground tabular-nums"
-                            >
+                            <span className="font-semibold tracking-[0.02em] text-foreground tabular-nums">
                               {vehicle.plate}
                             </span>
                           </td>
@@ -1023,7 +1020,7 @@ export function LicensingScreen() {
                                 <button
                                   type="button"
                                   aria-label={`Editar ${vehicle.plate}`}
-                                  title="Editar identificação"
+                                  title="Editar placa"
                                   onClick={() => {
                                     setEditingVehicle(vehicle);
                                     setVehicleDialogOpen(true);

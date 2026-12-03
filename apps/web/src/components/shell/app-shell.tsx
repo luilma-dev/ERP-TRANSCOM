@@ -6,18 +6,44 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  AppHeader,
-  type HeaderNotification,
-} from '@/components/shell/app-header';
+import { AppHeader } from '@/components/shell/app-header';
 import { AppSidebar } from '@/components/shell/app-sidebar';
+import {
+  clearFictitiousExpensesDemo,
+  DEFAULT_EXPENSES_JSON,
+  hasFictitiousExpensesDemo,
+  loadFictitiousExpensesDemo,
+  parseExpensesRaw,
+  readExpensesRaw,
+  subscribeExpenses,
+} from '@/lib/finance-expenses-store';
 import type { Account } from '@/lib/identity';
-import { getAccessibleGroups, type NavGroupId } from '@/lib/navigation';
+import {
+  canSeeGroup,
+  getAccessibleGroups,
+  navigationGroups,
+  type NavGroupId,
+} from '@/lib/navigation';
+import {
+  buildFinanceNotifications,
+  type HeaderNotification,
+} from '@/lib/notifications';
 import { cn } from '@/lib/utils';
+import {
+  clearFictitiousLicensingDemo,
+  DEFAULT_LICENSING_STATE_JSON,
+  DEMO_VEHICLE_ID_PREFIX,
+  getTodayIso,
+  loadFictitiousLicensingDemo,
+  parseLicensingRaw,
+  readLicensingRaw,
+  subscribeLicensing,
+} from '@/lib/vehicle-licensing';
 
 const SIDEBAR_COLLAPSED_KEY = 'transcom.sidebar.collapsed';
 const SIDEBAR_GROUPS_KEY = 'transcom.sidebar.groups';
@@ -199,6 +225,55 @@ export function AppShell({
 
   const groups = getAccessibleGroups(account);
   const isHoverPeeking = collapsed && hoverExpanded;
+  const financeGroup = navigationGroups.find((g) => g.id === 'financeiro')!;
+  const canSeeFinance = canSeeGroup(financeGroup, account);
+
+  const rawExpenses = useSyncExternalStore(
+    subscribeExpenses,
+    readExpensesRaw,
+    () => DEFAULT_EXPENSES_JSON,
+  );
+  const expenses = useMemo(() => parseExpensesRaw(rawExpenses), [rawExpenses]);
+
+  const rawLicensing = useSyncExternalStore(
+    subscribeLicensing,
+    readLicensingRaw,
+    () => DEFAULT_LICENSING_STATE_JSON,
+  );
+  const licensing = useMemo(
+    () => parseLicensingRaw(rawLicensing),
+    [rawLicensing],
+  );
+
+  const financeNotifications = useMemo(() => {
+    if (!canSeeFinance) return [];
+    if (expenses.length === 0 && licensing.vehicles.length === 0) return [];
+    return buildFinanceNotifications({
+      expenses,
+      licensing,
+      todayIso: getTodayIso(),
+    });
+  }, [canSeeFinance, expenses, licensing]);
+
+  const allNotifications = useMemo(
+    () => [...financeNotifications, ...notifications],
+    [financeNotifications, notifications],
+  );
+
+  const hasDemoNotifications =
+    hasFictitiousExpensesDemo(expenses) ||
+    licensing.vehicles.some((v) => v.id.startsWith(DEMO_VEHICLE_ID_PREFIX));
+
+  function handleLoadDemoNotifications() {
+    const currentYear = Number.parseInt(getTodayIso().slice(0, 4), 10);
+    loadFictitiousExpensesDemo();
+    loadFictitiousLicensingDemo(currentYear);
+  }
+
+  function handleClearDemoNotifications() {
+    clearFictitiousExpensesDemo();
+    clearFictitiousLicensingDemo();
+  }
 
   return (
     <ShellContext.Provider value={{ account, setNotifications }}>
@@ -222,7 +297,11 @@ export function AppShell({
             account={account}
             groups={groups}
             collapsed={collapsed}
-            notifications={notifications}
+            notifications={allNotifications}
+            canSeeFinanceNotifications={canSeeFinance}
+            hasDemoNotifications={hasDemoNotifications}
+            onLoadDemoNotifications={handleLoadDemoNotifications}
+            onClearDemoNotifications={handleClearDemoNotifications}
             theme={theme}
             onToggleCollapse={toggleCollapse}
             onOpenMobile={() => setMobileOpen(true)}
