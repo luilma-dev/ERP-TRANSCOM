@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
+import { CaretDownIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export type CustomSelectOption<T extends string> = {
@@ -32,10 +32,10 @@ type PortalMenuPosition = {
 };
 
 const fieldTriggerClass =
-  'luma-input h-11 w-full min-w-0 rounded-3xl px-4 text-[15px] text-foreground transition-[color,border-color,background-color] outline-none placeholder:text-muted-foreground/55 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
+  'luma-input h-10 w-full min-w-0 rounded-4xl px-4 text-sm text-foreground transition-[color,border-color,background-color,box-shadow] outline-none placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
 
 const pillTriggerClass =
-  'h-9 min-w-0 rounded-full bg-card px-3.5 text-xs font-medium text-foreground shadow-xs transition-[color,background-color,transform] duration-150 outline-none hover:bg-card/90 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-primary/35';
+  'h-9 min-w-0 rounded-4xl border border-input bg-input/30 px-3.5 text-xs font-medium text-foreground transition-[color,background-color,border-color,transform] duration-150 outline-none hover:bg-input/50 active:scale-[0.98] focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20';
 
 const chipTriggerClass =
   'min-w-0 rounded-full text-xs font-medium transition-[filter,background-color,transform] duration-150 active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-primary/35';
@@ -90,6 +90,7 @@ export function CustomSelect<T extends string>({
   const [openUp, setOpenUp] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [portalPos, setPortalPos] = useState<PortalMenuPosition | null>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -155,7 +156,13 @@ export function CustomSelect<T extends string>({
   useEffect(() => {
     if (!open) return;
     optionRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
-  }, [open, activeIndex]);
+    const frameId = requestAnimationFrame(() => {
+      const el = menuRef.current;
+      if (!el) return;
+      setHasMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [open, activeIndex, options.length]);
 
   function openMenu(byHover: boolean, initialIndex = selectedIndex) {
     if (disabled) return;
@@ -346,68 +353,88 @@ export function CustomSelect<T extends string>({
     portalContainer || portalToBody ? Boolean(portalPos?.openUp) : openUp;
 
   const listbox = (
-    <ul
-      ref={menuRef}
-      role="listbox"
-      aria-label={label}
+    <div
       className={cn(
-        'flex max-h-80 flex-col overflow-y-auto bg-popover',
+        'luma-popover-shadow relative overflow-hidden rounded-2xl border border-border bg-popover p-1 text-popover-foreground',
         isOpeningUp ? 'luma-popover-enter-up' : 'luma-popover-enter',
-        isCompactMenu
-          ? 'w-max min-w-44 gap-px rounded-xl border border-border/80 p-1 shadow-lg'
-          : 'luma-popover-shadow w-full gap-0.5 rounded-xl p-1.5',
+        isCompactMenu ? 'w-max min-w-44' : 'w-full',
         menuClassName,
       )}
     >
-      {options.map((opt, index) => {
-        const selected = opt.value === value;
-        const highlighted = index === activeIndex;
-        return (
-          <li key={opt.value}>
-            <button
-              ref={(el) => {
-                optionRefs.current[index] = el;
-              }}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={selected}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => selectAndClose(opt.value)}
-              className={cn(
-                'flex w-full cursor-pointer items-center justify-between gap-3 text-left transition-colors',
-                isCompactMenu
-                  ? 'rounded-lg px-2 py-1.5 text-[13px]'
-                  : 'rounded-lg px-2.5 py-2 text-[14px]',
-                selected
-                  ? 'bg-muted/80 font-medium text-foreground'
-                  : highlighted
-                    ? 'bg-muted/50 text-foreground'
-                    : 'text-foreground/85 hover:bg-muted/50 hover:text-foreground',
-              )}
-            >
-              <span
+      <ul
+        ref={menuRef}
+        role="listbox"
+        aria-label={label}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          setHasMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+        }}
+        className="fluent-no-scrollbar flex max-h-60 flex-col gap-0.5 overflow-y-auto"
+      >
+        {options.map((opt, index) => {
+          const selected = opt.value === value;
+          const highlighted = index === activeIndex;
+          return (
+            <li key={opt.value}>
+              <button
+                ref={(el) => {
+                  optionRefs.current[index] = el;
+                }}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={selected}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => selectAndClose(opt.value)}
                 className={cn(
-                  'flex min-w-0 items-center',
-                  isCompactMenu ? 'gap-2' : 'gap-2.5',
+                  'relative flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl text-left transition-colors duration-100',
+                  isCompactMenu ? 'px-3 py-2 text-xs' : 'px-3 py-2 text-[13px]',
+                  selected
+                    ? 'bg-primary/10 font-semibold text-foreground'
+                    : highlighted
+                      ? 'bg-muted text-foreground'
+                      : 'text-foreground/85 hover:bg-muted/80 hover:text-foreground',
                 )}
               >
-                {opt.icon}
-                <span className="truncate">{opt.label}</span>
-              </span>
-              {selected && (
-                <CheckIcon
-                  size={isCompactMenu ? 13 : 15}
-                  weight="bold"
-                  aria-hidden="true"
-                  className="luma-check-pop shrink-0 text-primary"
-                />
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+                <span
+                  className={cn(
+                    'flex min-w-0 items-center',
+                    isCompactMenu ? 'gap-2' : 'gap-2.5',
+                  )}
+                >
+                  {opt.icon}
+                  <span className="truncate">{opt.label}</span>
+                </span>
+                {selected && (
+                  <span className="luma-check-pop flex size-4.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <svg
+                      viewBox="0 0 12 12"
+                      fill="none"
+                      aria-hidden="true"
+                      className={cn(isCompactMenu ? 'size-2.5' : 'size-3')}
+                    >
+                      <path
+                        d="M2.5 6.2 4.85 8.55 9.5 3.6"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {hasMoreBelow && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-linear-to-t from-popover via-popover/85 to-transparent"
+        />
+      )}
+    </div>
   );
 
   const portalTarget =
@@ -476,14 +503,32 @@ export function CustomSelect<T extends string>({
           </span>
         )}
         {!disabled && !hideCaret && (
-          <CaretDownIcon
-            size={isCompactMenu ? 12 : 13}
-            aria-hidden="true"
+          <span
             className={cn(
-              'shrink-0 text-muted-foreground transition-transform',
-              open && 'rotate-180',
+              'flex shrink-0 items-center self-stretch',
+              variant === 'chip' ? 'gap-1.5' : '-mr-1 gap-2',
             )}
-          />
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'w-px self-stretch',
+                variant === 'chip' ? 'bg-current/20' : 'bg-border',
+              )}
+            />
+            <CaretDownIcon
+              weight="regular"
+              size={isCompactMenu ? 11 : 12}
+              aria-hidden="true"
+              className={cn(
+                'shrink-0 transition-transform',
+                variant === 'chip'
+                  ? 'translate-y-[-0.5px] opacity-80'
+                  : 'text-muted-foreground',
+                open && 'rotate-180',
+              )}
+            />
+          </span>
         )}
       </button>
 

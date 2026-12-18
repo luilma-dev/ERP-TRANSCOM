@@ -110,16 +110,16 @@ export function AppHeader({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6"
+      className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-6"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenMobile}
           aria-label="Abrir menu lateral"
-          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95 lg:hidden"
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-4xl border border-border bg-input/30 text-foreground transition-[background-color,color,transform] duration-150 hover:bg-input/50 focus-visible:outline-2 focus-visible:outline-ring active:scale-95 lg:hidden"
         >
-          <ListIcon size={19} weight="bold" aria-hidden="true" />
+          <ListIcon size={18} weight="bold" aria-hidden="true" />
         </button>
 
         <button
@@ -132,9 +132,9 @@ export function AppHeader({
           title={
             collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'
           }
-          className="hidden size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95 lg:grid"
+          className="hidden size-9 shrink-0 cursor-pointer place-items-center rounded-4xl border border-border bg-input/30 text-foreground transition-[background-color,color,transform] duration-150 hover:bg-input/50 focus-visible:outline-2 focus-visible:outline-ring active:scale-95 lg:grid"
         >
-          <SidebarSimpleIcon size={18} weight="regular" aria-hidden="true" />
+          <SidebarSimpleIcon size={17} weight="regular" aria-hidden="true" />
         </button>
 
         <nav
@@ -152,6 +152,7 @@ export function AppHeader({
               {routeMeta.group.label !== routeMeta.item.label && (
                 <>
                   <CaretRightIcon
+                    weight="regular"
                     size={13}
                     aria-hidden="true"
                     className="shrink-0 text-muted-foreground/70"
@@ -162,11 +163,12 @@ export function AppHeader({
                 </>
               )}
               <CaretRightIcon
+                weight="regular"
                 size={13}
                 aria-hidden="true"
                 className="shrink-0 text-muted-foreground/70"
               />
-              <span className="truncate font-semibold text-foreground">
+              <span className="font-heading truncate font-semibold text-foreground">
                 {routeMeta.item.label}
               </span>
             </>
@@ -177,6 +179,7 @@ export function AppHeader({
       <div className="flex items-center gap-2 sm:gap-2.5">
         <div className="relative hidden md:block">
           <MagnifyingGlassIcon
+            weight="regular"
             size={16}
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
@@ -189,15 +192,15 @@ export function AppHeader({
               setSearch(event.currentTarget.value);
               setSearchOpen(true);
             }}
-            placeholder="Pesquisar módulos ou rotinas..."
+            placeholder="Pesquisar módulos"
             aria-label="Pesquisa global"
-            className="h-9 w-60 pr-3 pl-9 text-xs lg:w-72"
+            className="glass-search-input h-9 w-60 pr-3 pl-9 text-xs lg:w-72"
           />
           {searchOpen && query.length > 0 && (
             <div
               role="listbox"
               aria-label="Resultados da pesquisa"
-              className="luma-popover-enter absolute top-11 right-0 z-40 w-80 origin-top-right rounded-3xl border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+              className="luma-popover-enter luma-popover-shadow absolute top-11 right-0 z-40 w-80 origin-top-right overflow-hidden rounded-2xl border border-border bg-popover p-2 text-popover-foreground"
             >
               {filteredResults.length === 0 ? (
                 <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -246,15 +249,15 @@ export function AppHeader({
             theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'
           }
           title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-          className="grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
+          className="grid size-9 cursor-pointer place-items-center rounded-4xl border border-border bg-input/30 text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-input/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
         >
-          <span className="relative grid size-[18px] place-items-center">
+          <span className="relative grid size-4.5 place-items-center">
             <SunIcon
               size={18}
               weight="regular"
               aria-hidden="true"
               className={cn(
-                'absolute transition-all duration-300 ease-out motion-reduce:transition-none',
+                'absolute transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none',
                 theme === 'dark'
                   ? 'scale-100 rotate-0 opacity-100'
                   : 'scale-50 -rotate-90 opacity-0',
@@ -265,7 +268,7 @@ export function AppHeader({
               weight="regular"
               aria-hidden="true"
               className={cn(
-                'absolute transition-all duration-300 ease-out motion-reduce:transition-none',
+                'absolute transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none',
                 theme === 'dark'
                   ? 'scale-50 rotate-90 opacity-0'
                   : 'scale-100 rotate-0 opacity-100',
@@ -283,7 +286,7 @@ export function AppHeader({
               setNotifOpen((prev) => !prev);
               setUserOpen(false);
             }}
-            className="relative grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
+            className="relative grid size-9 cursor-pointer place-items-center rounded-4xl border border-border bg-input/30 text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-input/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
           >
             <BellIcon size={18} weight="regular" aria-hidden="true" />
             {notifications.length > 0 && (
@@ -300,28 +303,30 @@ export function AppHeader({
           </button>
 
           {notifOpen && (
-            <div className="luma-popover-enter absolute top-11 right-0 z-40 w-88 max-w-[calc(100vw-2rem)] origin-top-right rounded-3xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
-              <div className="mb-2 flex items-center justify-between px-1">
-                <span className="text-xs font-semibold">Notificações</span>
+            <div className="luma-popover-enter luma-popover-shadow absolute top-11 right-0 z-40 w-88 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground">
+              <div className="flex items-center justify-between border-b border-border/70 px-4 py-3">
+                <span className="text-xs font-semibold text-foreground">
+                  Notificações
+                </span>
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                   {notifications.length}
                 </span>
               </div>
               {notifications.length === 0 ? (
-                <div className="grid gap-2.5 rounded-2xl bg-muted/60 px-3 py-3 text-xs text-muted-foreground">
+                <div className="grid gap-2.5 px-4 py-4 text-xs text-muted-foreground">
                   <p>Nenhuma notificação pendente no momento.</p>
                   {canSeeFinanceNotifications && onLoadDemoNotifications && (
                     <button
                       type="button"
                       onClick={onLoadDemoNotifications}
-                      className="inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-full bg-card px-3 text-xs font-medium text-foreground shadow-xs transition-[background-color,transform] duration-150 hover:bg-accent active:scale-[0.98]"
+                      className="inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-lg border border-border/80 bg-card px-3 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted"
                     >
                       Carregar exemplo fictício
                     </button>
                   )}
                 </div>
               ) : (
-                <ul className="grid max-h-72 gap-1 overflow-y-auto pr-0.5">
+                <ul className="fluent-no-scrollbar max-h-80 divide-y divide-border/60 overflow-y-auto overscroll-contain">
                   {notifications.map((notif, index) => {
                     const pillClass =
                       notif.tone === 'danger'
@@ -336,12 +341,12 @@ export function AppHeader({
                         style={{
                           animationDelay: `${Math.min(index, 6) * 24}ms`,
                         }}
-                        className="luma-row-enter"
+                        className="luma-fade-enter"
                       >
                         <Link
                           href={notif.href}
                           onClick={() => setNotifOpen(false)}
-                          className="grid gap-1 rounded-2xl px-3 py-2 text-xs transition-colors hover:bg-accent"
+                          className="grid gap-1 px-4 py-3 text-xs transition-colors hover:bg-muted/35"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span className="leading-snug font-semibold text-foreground">
@@ -367,7 +372,7 @@ export function AppHeader({
               )}
               {canSeeFinanceNotifications &&
                 (notifications.length > 0 || hasDemoNotifications) && (
-                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 px-1 pt-2.5 text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2 border-t border-border/70 bg-muted/30 px-4 py-2.5 text-[11px] text-muted-foreground">
                     <span className="leading-snug">
                       Contas até 7 dias e IPVA na janela
                     </span>
@@ -376,7 +381,7 @@ export function AppHeader({
                           <button
                             type="button"
                             onClick={onClearDemoNotifications}
-                            className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-muted px-2.5 font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/80 active:scale-[0.97]"
+                            className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-lg border border-border/80 bg-card px-2.5 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-muted"
                           >
                             Limpar exemplo
                           </button>
@@ -405,20 +410,24 @@ export function AppHeader({
               setUserOpen((prev) => !prev);
               setNotifOpen(false);
             }}
-            className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-border bg-card pr-3 pl-2 text-left text-xs transition-[background-color,transform] duration-150 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.98]"
+            className="flex h-9 cursor-pointer items-center gap-2 rounded-4xl border border-border bg-input/30 pr-2.5 pl-2 text-left text-xs transition-[background-color,transform] duration-150 hover:bg-input/50 focus-visible:outline-2 focus-visible:outline-ring active:scale-[0.98]"
           >
             <UserCircleIcon
               size={22}
-              weight="duotone"
+              weight="regular"
               aria-hidden="true"
-              className="text-primary"
+              className="text-muted-foreground"
             />
             <span className="hidden max-w-36 truncate font-semibold text-foreground sm:inline">
               {account.name}
             </span>
+            <span
+              aria-hidden="true"
+              className="hidden w-px self-stretch bg-border sm:inline-block"
+            />
             <CaretDownIcon
               size={12}
-              weight="bold"
+              weight="regular"
               aria-hidden="true"
               className={cn(
                 'text-muted-foreground transition-transform duration-200',
@@ -428,8 +437,8 @@ export function AppHeader({
           </button>
 
           {userOpen && (
-            <div className="luma-popover-enter absolute top-11 right-0 z-40 w-64 origin-top-right rounded-3xl border border-border bg-popover p-2 text-popover-foreground shadow-lg">
-              <div className="grid gap-1 border-b border-border px-3 py-2.5">
+            <div className="luma-popover-enter luma-popover-shadow absolute top-11 right-0 z-40 w-64 origin-top-right overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground">
+              <div className="grid gap-1 border-b border-border px-3.5 py-3">
                 <span className="truncate text-sm font-semibold text-foreground">
                   {account.name}
                 </span>
@@ -440,22 +449,22 @@ export function AppHeader({
                   {primaryRole}
                 </Badge>
               </div>
-              <div className="grid gap-0.5 pt-1.5">
+              <div className="grid">
                 <Link
                   href="/configuracoes-conta"
                   onClick={() => setUserOpen(false)}
-                  className="flex items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/70"
                 >
-                  <GearSixIcon size={16} aria-hidden="true" />
+                  <GearSixIcon weight="regular" size={16} aria-hidden="true" />
                   Configurações da conta
                 </Link>
                 <button
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                  className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                 >
-                  <SignOutIcon size={16} aria-hidden="true" />
+                  <SignOutIcon weight="regular" size={16} aria-hidden="true" />
                   {loggingOut ? 'Saindo...' : 'Sair do sistema'}
                 </button>
               </div>

@@ -69,8 +69,8 @@ export function AppSidebar({
 
   function renderContent(isCollapsed: boolean, isMobileDrawer: boolean) {
     return (
-      <div className="flex h-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
+      <div className="flex h-full flex-col overflow-hidden bg-transparent text-sidebar-foreground">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
           <Link
             href="/"
             onClick={() => handleNavigate(true)}
@@ -121,18 +121,25 @@ export function AppSidebar({
                       title={isCollapsed ? onlyItem.label : undefined}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'flex h-10 items-center overflow-hidden rounded-xl text-sm font-medium transition-[width,background-color,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98] motion-reduce:transition-none',
+                        'relative flex h-9.5 items-center overflow-hidden rounded-xl text-sm transition-[width,background-color,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98] motion-reduce:transition-none',
                         isCollapsed ? 'w-10' : 'w-full',
                         active
-                          ? 'bg-primary text-primary-foreground shadow-2xs'
-                          : 'text-sidebar-foreground/90 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                          ? 'bg-primary/10 font-semibold text-primary'
+                          : 'font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                       )}
                     >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1/2 left-0 h-4 w-0.75 -translate-y-1/2 rounded-full bg-primary"
+                        />
+                      )}
                       <span className="grid size-10 shrink-0 place-items-center">
                         <GroupIcon
                           size={18}
-                          weight={active ? 'duotone' : 'regular'}
+                          weight={active ? 'fill' : 'regular'}
                           aria-hidden="true"
+                          className={cn(active && 'text-primary')}
                         />
                       </span>
                       <span
@@ -147,7 +154,7 @@ export function AppSidebar({
                     <div
                       aria-hidden="true"
                       className={cn(
-                        'border-t border-sidebar-border/65 transition-[width] duration-200',
+                        'border-t border-sidebar-border transition-[width] duration-200',
                         isCollapsed ? 'w-10' : 'w-full',
                       )}
                     />
@@ -168,21 +175,25 @@ export function AppSidebar({
                         : onToggleGroup(group.id)
                     }
                     className={cn(
-                      'group flex h-10 cursor-pointer items-center overflow-hidden rounded-xl text-sm transition-[width,background-color,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98] motion-reduce:transition-none',
+                      'group relative flex h-9.5 cursor-pointer items-center overflow-hidden rounded-xl text-sm transition-[width,background-color,color,transform] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98] motion-reduce:transition-none',
                       isCollapsed ? 'w-10' : 'w-full',
                       groupActive
-                        ? isCollapsed
-                          ? 'bg-sidebar-accent font-semibold text-sidebar-primary'
-                          : 'bg-sidebar-accent/65 font-semibold text-sidebar-foreground'
+                        ? 'bg-primary/10 font-semibold text-primary'
                         : isOpen
-                          ? 'bg-sidebar-accent/45 font-medium text-sidebar-foreground'
-                          : 'font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent/65 hover:text-sidebar-foreground',
+                          ? 'font-medium text-foreground hover:bg-sidebar-accent'
+                          : 'font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                     )}
                   >
+                    {groupActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1/2 left-0 h-4 w-0.75 -translate-y-1/2 rounded-full bg-primary"
+                      />
+                    )}
                     <span className="grid size-10 shrink-0 place-items-center">
                       <GroupIcon
                         size={18}
-                        weight={groupActive ? 'duotone' : 'regular'}
+                        weight={groupActive ? 'fill' : 'regular'}
                         aria-hidden="true"
                         className={cn(
                           'transition-colors',
@@ -202,7 +213,7 @@ export function AppSidebar({
                     </span>
                     <CaretRightIcon
                       size={13}
-                      weight="bold"
+                      weight="regular"
                       aria-hidden="true"
                       className={cn(
                         'mr-3 ml-auto shrink-0 text-muted-foreground/70 transition-[transform,opacity] duration-200',
@@ -221,7 +232,7 @@ export function AppSidebar({
                     )}
                   >
                     <div className="min-h-0 overflow-hidden">
-                      <ul className="ml-5 grid gap-0.5 border-l border-sidebar-border/80 py-1 pl-2.5">
+                      <ul className="grid gap-0.5 py-0.5">
                         {group.items.map((item) => {
                           const active = pathname === item.href;
                           return (
@@ -232,14 +243,20 @@ export function AppSidebar({
                                 onClick={() => handleNavigate(false)}
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
-                                  'flex min-h-8 items-center rounded-lg px-2.5 py-1.5 text-[13px] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98]',
+                                  'relative flex min-h-8.5 items-center rounded-xl py-1.5 pr-3 pl-10 text-[13px] transition-[background-color,color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-sidebar-ring active:scale-[0.98]',
                                   active
-                                    ? 'bg-primary font-medium text-primary-foreground shadow-2xs'
+                                    ? 'bg-primary/10 font-semibold text-primary'
                                     : item.available
                                       ? 'font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                                      : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+                                      : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground',
                                 )}
                               >
+                                {active && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute top-1/2 left-0 h-3.5 w-0.75 -translate-y-1/2 rounded-full bg-primary"
+                                  />
+                                )}
                                 <span className="truncate whitespace-nowrap">
                                   {item.label}
                                 </span>
@@ -273,11 +290,11 @@ export function AppSidebar({
           onHoverExpandedChange(false);
         }}
         className={cn(
-          'relative z-30 hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block',
+          'relative z-30 hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block',
           isDesktopCollapsed ? 'w-18' : 'w-68',
         )}
       >
-        <div className="sticky top-0 h-dvh overflow-hidden border-r border-sidebar-border bg-sidebar">
+        <div className="sticky top-0 h-dvh overflow-hidden bg-transparent">
           <div className="h-full w-68">
             {renderContent(isDesktopCollapsed, false)}
           </div>
@@ -292,7 +309,7 @@ export function AppSidebar({
             onClick={onCloseMobile}
             className="luma-backdrop-enter fixed inset-0 bg-foreground/25 backdrop-blur-[1px]"
           />
-          <aside className="luma-drawer-enter relative z-10 h-dvh w-72 max-w-[85vw] border-r border-sidebar-border bg-sidebar shadow-xl">
+          <aside className="luma-drawer-enter glass-surface relative z-10 h-dvh w-72 max-w-[85vw] rounded-r-2xl">
             {renderContent(false, true)}
           </aside>
         </div>

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRightIcon } from '@phosphor-icons/react';
 import { useAppShell } from '@/components/shell/app-shell';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { canSeeGroup, formatDateBr, navigationGroups } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -143,14 +143,19 @@ export function OverviewWorkspace() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Dashboard
-        </h1>
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Dashboard
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Acompanhamento rápido de vencimentos e licenciamento da frota.
+          </p>
+        </div>
       </div>
 
       {canSeeFinance && (
-        <Card className="luma-panel-enter gap-0 overflow-hidden rounded-2xl py-0 shadow-xs">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5">
+        <Card className="luma-panel-enter gap-0 overflow-hidden rounded-xl py-0">
+          <div className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-5 py-3.5">
             <div className="space-y-0.5">
               <CardTitle className="text-sm font-semibold text-foreground">
                 Licenciamento da frota ({activeCalendar.year})
@@ -164,17 +169,17 @@ export function OverviewWorkspace() {
 
             <Link
               href="/financeiro/licenciamento"
-              className="group inline-flex h-8 items-center gap-1.5 rounded-full bg-muted px-3.5 text-xs font-medium text-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted/80 active:scale-[0.98]"
+              className="group inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted active:scale-[0.98]"
             >
               <span>Abrir Licenciamento</span>
               <ArrowUpRightIcon
                 size={13}
-                weight="bold"
+                weight="regular"
                 aria-hidden="true"
                 className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               />
             </Link>
-          </CardHeader>
+          </div>
 
           {licensing.vehicles.length === 0 ? (
             <CardContent
@@ -217,8 +222,8 @@ export function OverviewWorkspace() {
               )}
             </CardContent>
           ) : (
-            <CardContent key="list" className="luma-panel-enter p-0">
-              <div className="divide-y divide-border/60">
+            <CardContent key="list" className="luma-panel-enter p-3">
+              <div className="grid gap-1.5">
                 {actionableItems
                   .slice(0, 5)
                   .map(({ vehicle, evaluation }, index) => (
@@ -227,7 +232,7 @@ export function OverviewWorkspace() {
                       style={{
                         animationDelay: `${Math.min(index, 5) * 32}ms`,
                       }}
-                      className="luma-row-enter flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm tabular-nums transition-colors duration-150 hover:bg-muted/25"
+                      className="luma-row-enter flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm tabular-nums transition-[background-color] duration-150 hover:bg-muted/50"
                     >
                       <div className="flex items-center gap-3">
                         <span className="font-semibold tracking-[0.02em] text-foreground">

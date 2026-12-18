@@ -5,10 +5,10 @@ import { MeshGradient } from '@paper-design/shaders-react';
 import { cn } from '@/lib/utils';
 
 const DEFAULT_COLORS = [
-  'hsl(0, 0%, 100%)',
-  'hsl(214, 65%, 95%)',
-  'hsl(220, 78%, 92%)',
-  'hsl(0, 0%, 100%)',
+  'hsl(216, 35%, 95%)',
+  'hsl(217, 75%, 88%)',
+  'hsl(221, 80%, 84%)',
+  'hsl(215, 30%, 96%)',
 ];
 
 function subscribeReducedMotion(onChange: () => void) {
@@ -31,12 +31,14 @@ export function BackgroundShader({
   distortion = 0.7,
   swirl = 0.1,
   colors = DEFAULT_COLORS,
+  soft = false,
 }: {
   className?: string;
   speed?: number;
   distortion?: number;
   swirl?: number;
   colors?: string[];
+  soft?: boolean;
 }) {
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -56,17 +58,23 @@ export function BackgroundShader({
           'linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(214 65% 96%) 55%, hsl(220 75% 94%) 100%)',
       }}
     >
-      <MeshGradient
-        style={{ width: '100%', height: '100%' }}
-        distortion={distortion}
-        swirl={swirl}
-        offsetX={0}
-        offsetY={0}
-        scale={1}
-        rotation={0}
-        speed={reducedMotion ? 0 : speed}
-        colors={colors}
-      />
+      <div
+        className={cn(
+          soft ? 'h-1/2 w-1/2 origin-top-left scale-200' : 'h-full w-full',
+        )}
+      >
+        <MeshGradient
+          style={{ width: '100%', height: '100%' }}
+          distortion={distortion}
+          swirl={swirl}
+          offsetX={0}
+          offsetY={0}
+          scale={1}
+          rotation={0}
+          speed={reducedMotion ? 0 : speed}
+          colors={colors}
+        />
+      </div>
       <div
         className="absolute inset-0"
         style={{

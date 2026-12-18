@@ -1,12 +1,13 @@
 import { cn } from '@/lib/utils';
 
-export type StatusChipVariant = 'neutral' | 'open' | 'info' | 'paid';
+export type StatusChipVariant = 'neutral' | 'open' | 'info' | 'paid' | 'danger';
 
 const variantClasses: Record<StatusChipVariant, string> = {
   neutral: 'status-pill-neutral',
   open: 'status-pill-open',
   info: 'status-pill-info',
   paid: 'status-pill-paid',
+  danger: 'status-pill-danger',
 };
 
 function StatusChipIcon({ variant }: { variant: StatusChipVariant }) {
@@ -63,6 +64,19 @@ function StatusChipIcon({ variant }: { variant: StatusChipVariant }) {
           />
         </>
       )}
+      {variant === 'danger' && (
+        <>
+          <circle cx="8" cy="8" r="6.75" fill="currentColor" />
+          <path
+            d="M8 4.8v3.7"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <circle cx="8" cy="11.1" r="0.85" fill="#ffffff" />
+        </>
+      )}
     </svg>
   );
 }
@@ -89,7 +103,7 @@ export function StatusChip({
       )}
     >
       <StatusChipIcon variant={variant} />
-      {label ? <span>{label}</span> : null}
+      {label ? <span className="leading-none">{label}</span> : null}
     </span>
   );
 }

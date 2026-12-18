@@ -163,7 +163,7 @@ function InstallmentBadge({
         title="Pagamento fixo recorrente"
         className="status-pill-info inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
       >
-        <ArrowsClockwiseIcon size={12} weight="bold" aria-hidden="true" />
+        <ArrowsClockwiseIcon size={12} weight="regular" aria-hidden="true" />
         Fixo
       </span>
     );
@@ -419,6 +419,7 @@ export function ExpensesScreen() {
   ).length;
   const allVisibleSelected =
     visibleRows.length > 0 && selectedVisibleCount === visibleRows.length;
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
   const selectedTotalCents = selectedExpenses.reduce(
     (acc, row) => acc + row.amountCents,
     0,
@@ -494,7 +495,7 @@ export function ExpensesScreen() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Despesas
         </h1>
       </div>
@@ -514,14 +515,14 @@ export function ExpensesScreen() {
 
       <MobileToast toast={toast} onDismiss={() => setToast(null)} />
 
-      <Card className="gap-0 overflow-hidden rounded-2xl py-0 shadow-xs">
-        <CardHeader className="flex flex-col gap-3 border-b border-border/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           {selectedExpenses.length > 0 ? (
             <div
               key="selection"
               className="luma-panel-enter flex flex-wrap items-center gap-2"
             >
-              <div className="inline-flex h-8 items-center gap-2.5 rounded-full bg-muted/75 pr-1.5 pl-3 text-xs tabular-nums">
+              <div className="inline-flex h-9 items-center gap-2.5 rounded-full bg-muted/75 pr-1.5 pl-3 text-xs tabular-nums">
                 <span className="font-medium text-muted-foreground">
                   {selectedExpenses.length}{' '}
                   {selectedExpenses.length === 1
@@ -544,7 +545,7 @@ export function ExpensesScreen() {
               </div>
 
               {selectedExpenses.some((row) => row.status === 'EM_ABERTO') && (
-                <Button type="button" size="sm" onClick={handleBulkMarkPaid}>
+                <Button type="button" onClick={handleBulkMarkPaid}>
                   <CheckIcon size={14} weight="bold" aria-hidden="true" />
                   Marcar como pago
                 </Button>
@@ -554,16 +555,17 @@ export function ExpensesScreen() {
                 <div className="luma-panel-enter flex items-center gap-1.5">
                   <Button
                     type="button"
-                    size="sm"
                     variant="destructive"
                     onClick={handleBulkDelete}
                   >
-                    <TrashIcon size={14} weight="bold" aria-hidden="true" />
-                    Confirmar exclusão ({selectedExpenses.length})
+                    <TrashIcon size={14} weight="regular" aria-hidden="true" />
+                    <span>Confirmar exclusão</span>
+                    <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-destructive/15 px-1 text-[10px] leading-none font-semibold text-destructive tabular-nums">
+                      {selectedExpenses.length}
+                    </span>
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
                     variant="ghost"
                     onClick={() => setConfirmBulkDelete(false)}
                     className="text-muted-foreground hover:text-foreground"
@@ -574,12 +576,11 @@ export function ExpensesScreen() {
               ) : (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   onClick={() => setConfirmBulkDelete(true)}
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
-                  <TrashIcon size={14} aria-hidden="true" />
+                  <TrashIcon weight="regular" size={14} aria-hidden="true" />
                   Excluir
                 </Button>
               )}
@@ -591,7 +592,6 @@ export function ExpensesScreen() {
             >
               <Button
                 type="button"
-                size="sm"
                 onClick={() => {
                   setEditingExpense(null);
                   setDialogOpen(true);
@@ -602,16 +602,18 @@ export function ExpensesScreen() {
               </Button>
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 onClick={() => setImportOpen(true)}
               >
-                <UploadSimpleIcon size={15} aria-hidden="true" />
-                Importar planilha
+                <UploadSimpleIcon
+                  weight="regular"
+                  size={15}
+                  aria-hidden="true"
+                />
+                Importar CSV / OFX
               </Button>
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 onClick={() =>
                   showToast(
@@ -622,7 +624,7 @@ export function ExpensesScreen() {
                 aria-label="Imprimir listagem"
                 title="Imprimir listagem"
               >
-                <PrinterIcon size={15} aria-hidden="true" />
+                <PrinterIcon weight="regular" size={15} aria-hidden="true" />
                 Imprimir
               </Button>
             </div>
@@ -630,6 +632,7 @@ export function ExpensesScreen() {
 
           <div className="relative w-full sm:w-72">
             <MagnifyingGlassIcon
+              weight="regular"
               size={14}
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
@@ -644,10 +647,13 @@ export function ExpensesScreen() {
                   setQuery('');
                 }
               }}
-              placeholder="Filtro rápido..."
+              placeholder="Filtrar despesas"
               title="Busque por descrição, placa, banco, meio, valor, data ou status (Esc limpa)"
               aria-label="Filtro rápido de despesas"
-              className={cn('h-9 pl-9 text-xs', query && 'pr-8')}
+              className={cn(
+                'glass-search-input h-9 pl-9 text-xs',
+                query && 'pr-8',
+              )}
             />
             {query && (
               <button
@@ -660,18 +666,24 @@ export function ExpensesScreen() {
               </button>
             )}
           </div>
-        </CardHeader>
+        </div>
 
         <CardContent className="px-0">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="w-full border-collapse text-left text-sm tabular-nums">
               <thead>
-                <tr className="border-b border-border/80 bg-muted/35 text-[13px] font-medium text-muted-foreground">
-                  <th className="w-px py-2.5 pr-2 pl-5 text-center">
+                <tr className="border-b border-border bg-card text-[13px] font-medium text-muted-foreground">
+                  <th className="w-px py-3 pr-3 pl-5 text-center">
                     <button
                       type="button"
                       role="checkbox"
-                      aria-checked={allVisibleSelected}
+                      aria-checked={
+                        allVisibleSelected
+                          ? true
+                          : someVisibleSelected
+                            ? 'mixed'
+                            : false
+                      }
                       disabled={visibleRows.length === 0}
                       aria-label="Selecionar todas as despesas visíveis"
                       title={
@@ -681,37 +693,50 @@ export function ExpensesScreen() {
                       }
                       onClick={toggleSelectAllVisible}
                       className={cn(
-                        'group mx-auto grid size-4.5 place-items-center rounded-full transition-[background-color,color,transform] duration-150',
+                        'group mx-auto grid size-4 place-items-center rounded-sm border transition-[background-color,border-color,color,transform] duration-150',
                         visibleRows.length === 0
                           ? 'cursor-not-allowed opacity-40'
                           : 'cursor-pointer active:scale-90',
                         allVisibleSelected
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-muted hover:bg-foreground/12',
+                          ? 'fluent-check-on'
+                          : someVisibleSelected
+                            ? 'border-primary bg-transparent'
+                            : 'border-muted-foreground/60 bg-transparent hover:border-foreground/70',
                       )}
                     >
-                      <CheckIcon
-                        size={10}
-                        weight="bold"
-                        aria-hidden="true"
-                        className={cn(
-                          'transition-opacity',
-                          allVisibleSelected
-                            ? 'luma-check-pop opacity-100'
-                            : 'text-foreground/45 opacity-0 group-hover:opacity-100',
-                        )}
-                      />
+                      {someVisibleSelected ? (
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-xs bg-primary"
+                        />
+                      ) : (
+                        <CheckIcon
+                          size={10}
+                          weight="bold"
+                          aria-hidden="true"
+                          className={cn(
+                            'transition-opacity',
+                            allVisibleSelected
+                              ? 'luma-check-pop opacity-100'
+                              : 'text-foreground/45 opacity-0 group-hover:opacity-100',
+                          )}
+                        />
+                      )}
                     </button>
                   </th>
                   {columns.map((col) => {
                     const active = sortKey === col.key;
                     const SortIcon =
                       sortDir === 'asc' ? CaretUpIcon : CaretDownIcon;
+                    const isNumeric =
+                      col.key === 'amountCents' ||
+                      col.key === 'paidAmountCents';
                     return (
                       <th
                         key={col.key}
                         className={cn(
-                          'px-3 py-2.5 text-left font-medium whitespace-nowrap',
+                          'px-4 py-3 font-medium whitespace-nowrap',
+                          isNumeric ? 'text-right' : 'text-left',
                           col.key !== 'description' && 'w-px',
                         )}
                       >
@@ -719,7 +744,8 @@ export function ExpensesScreen() {
                           type="button"
                           onClick={() => handleSort(col.key)}
                           className={cn(
-                            '-ml-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted/80 hover:text-foreground',
+                            'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-muted/80 hover:text-foreground',
+                            isNumeric ? '-mr-1.5' : '-ml-1.5',
                             active && 'font-semibold text-foreground',
                           )}
                         >
@@ -736,13 +762,13 @@ export function ExpensesScreen() {
                       </th>
                     );
                   })}
-                  <th className="w-px py-2.5 pr-5 pl-3 text-left font-medium whitespace-nowrap">
+                  <th className="w-px py-3 pr-5 pl-4 text-left font-medium whitespace-nowrap">
                     Ações
                   </th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border/70">
                 {visibleRows.length === 0 ? (
                   <tr>
                     <td
@@ -781,11 +807,11 @@ export function ExpensesScreen() {
                       className={cn(
                         'luma-row-enter transition-colors duration-150',
                         selectedIdSet.has(row.id)
-                          ? 'bg-primary/3 hover:bg-primary/5'
-                          : 'hover:bg-muted/30',
+                          ? 'fluent-row-selected'
+                          : 'hover:bg-muted/50',
                       )}
                     >
-                      <td className="w-px py-3 pr-2 pl-5 text-center align-middle">
+                      <td className="w-px py-3.5 pr-3 pl-5 text-center align-middle">
                         <button
                           type="button"
                           role="checkbox"
@@ -793,10 +819,10 @@ export function ExpensesScreen() {
                           aria-label={`Selecionar ${row.description}`}
                           onClick={() => toggleSelectRow(row.id)}
                           className={cn(
-                            'group mx-auto grid size-4.5 cursor-pointer place-items-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-90',
+                            'group mx-auto grid size-4 cursor-pointer place-items-center rounded-sm border transition-[background-color,border-color,color,transform] duration-150 active:scale-90',
                             selectedIdSet.has(row.id)
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-muted hover:bg-foreground/12',
+                              ? 'fluent-check-on'
+                              : 'border-muted-foreground/60 bg-transparent hover:border-foreground/70',
                           )}
                         >
                           <CheckIcon
@@ -813,11 +839,11 @@ export function ExpensesScreen() {
                         </button>
                       </td>
 
-                      <td className="w-px px-3 py-3 text-left align-middle font-medium whitespace-nowrap text-foreground/85">
+                      <td className="w-px px-4 py-3.5 text-left align-middle font-medium whitespace-nowrap text-foreground/85">
                         {formatDateBr(row.dueDate)}
                       </td>
 
-                      <td className="w-px px-3 py-3 text-left align-middle font-semibold tracking-tight whitespace-nowrap text-foreground">
+                      <td className="w-px px-4 py-3.5 text-right align-middle font-semibold whitespace-nowrap text-foreground">
                         {formatCurrencyCents(row.amountCents)}
                       </td>
 
@@ -868,7 +894,7 @@ export function ExpensesScreen() {
 
                       <td
                         className={cn(
-                          'w-px px-3 py-3 text-left align-middle whitespace-nowrap',
+                          'w-px px-3 py-3 text-right align-middle whitespace-nowrap',
                           row.paidAmountCents > 0
                             ? 'font-medium text-foreground/85'
                             : 'text-muted-foreground/60',
@@ -901,7 +927,11 @@ export function ExpensesScreen() {
                             setDialogOpen(true);
                           }}
                         >
-                          <PencilSimpleIcon size={15} aria-hidden="true" />
+                          <PencilSimpleIcon
+                            weight="regular"
+                            size={15}
+                            aria-hidden="true"
+                          />
                         </Button>
                       </td>
                     </tr>
@@ -932,7 +962,7 @@ export function ExpensesScreen() {
                   Limpar exemplo
                 </button>
               )}
-              <span className="font-medium tracking-tight text-foreground">
+              <span className="font-medium text-foreground tabular-nums">
                 Total listado: {formatCurrencyCents(visibleTotalCents)}
               </span>
             </div>

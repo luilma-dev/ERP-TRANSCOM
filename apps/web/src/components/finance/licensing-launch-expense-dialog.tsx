@@ -2,11 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import {
-  ArrowUpRightIcon,
-  CalendarBlankIcon,
-  XIcon,
-} from '@phosphor-icons/react';
+import { CalendarBlankIcon, ReceiptIcon, XIcon } from '@phosphor-icons/react';
 import {
   buildPaymentFormLabel,
   institutionKeys,
@@ -109,6 +105,37 @@ function LaunchFormBody({
     totalAmountCents: totalCents,
   });
 
+  const displayRows =
+    mode === 'COTA_UNICA'
+      ? [
+          {
+            id: 'preview-unica',
+            label: 'Cota única',
+            dueDate: schedule.singleQuotaDate,
+            amountCents: previewItems[0]?.amountCents ?? 0,
+          },
+        ]
+      : [
+          {
+            id: 'preview-q1',
+            label: '1ª parcela',
+            dueDate: schedule.quota1Date,
+            amountCents: previewItems[0]?.amountCents ?? 0,
+          },
+          {
+            id: 'preview-q2',
+            label: '2ª parcela',
+            dueDate: schedule.quota2Date,
+            amountCents: previewItems[1]?.amountCents ?? 0,
+          },
+          {
+            id: 'preview-q3',
+            label: '3ª parcela',
+            dueDate: schedule.quota3Date,
+            amountCents: previewItems[2]?.amountCents ?? 0,
+          },
+        ];
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (totalCents <= 0) {
@@ -141,9 +168,7 @@ function LaunchFormBody({
 
     const { addedCount } = appendExpensesWithoutDuplicates(expensesToAdd);
     if (addedCount === 0) {
-      setError(
-        'Este licenciamento já foi lançado em Despesas para este exercício.',
-      );
+      setError('Este licenciamento já foi lançado em Despesas para este ano.');
       return;
     }
 
@@ -153,41 +178,51 @@ function LaunchFormBody({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col">
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-6 py-4">
-        <div>
-          <Dialog.Title className="text-base font-semibold tracking-tight text-foreground">
-            Lançar licenciamento em Despesas
-          </Dialog.Title>
-          <Dialog.Description className="text-xs text-muted-foreground">
-            Placa <strong className="text-foreground">{vehicle.plate}</strong>{' '}
-            referente ao IPVA {year} (sem duplicidade)
-          </Dialog.Description>
+      {/* Cabeçalho shadcn base-maia */}
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-6 py-4">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <ReceiptIcon size={19} weight="duotone" aria-hidden="true" />
+          </div>
+          <div className="grid gap-0.5">
+            <Dialog.Title className="font-heading text-lg leading-tight font-semibold tracking-tight text-foreground">
+              Lançar IPVA em Despesas
+            </Dialog.Title>
+            <Dialog.Description className="text-xs text-muted-foreground tabular-nums">
+              {vehicle.plate} · IPVA {year}
+            </Dialog.Description>
+          </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Fechar"
-          className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-95"
+          className="grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-4xl text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-95"
         >
-          <XIcon size={16} weight="bold" aria-hidden="true" />
+          <XIcon size={15} weight="bold" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="grid gap-4 px-6 py-5">
+      <div className="grid gap-4 bg-card px-6 py-5">
+        {/* Opção do IPVA */}
         <div className="grid gap-1.5">
-          <Label>Forma de pagamento do IPVA</Label>
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+          <Label className="text-xs font-medium text-muted-foreground">
+            Opção do IPVA
+          </Label>
+          <div
+            role="radiogroup"
+            aria-label="Opção do IPVA"
+            className="grid grid-cols-2 gap-1 rounded-4xl bg-muted p-1"
+          >
             {(
               [
                 {
                   id: 'COTA_UNICA',
-                  label: 'Cota Única (1x)',
-                  sub: formatDateBr(schedule.singleQuotaDate),
+                  label: 'Cota única',
                 },
                 {
                   id: 'PARCELADO_3X',
                   label: 'Parcelado em 3x',
-                  sub: `${formatDateBr(schedule.quota1Date)} → ${formatDateBr(schedule.quota3Date)}`,
                 },
               ] as const
             ).map((opt) => {
@@ -196,49 +231,112 @@ function LaunchFormBody({
                 <button
                   key={opt.id}
                   type="button"
+                  role="radio"
+                  aria-checked={active}
                   onClick={() => {
                     setMode(opt.id);
                     setError('');
                   }}
                   className={cn(
-                    'flex cursor-pointer flex-col items-center rounded-full px-3 py-1.5 text-center transition-all',
+                    'flex h-9 cursor-pointer items-center justify-center gap-2 rounded-4xl px-3 text-[13px] transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.985]',
                     active
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'bg-card font-semibold text-foreground shadow-2xs'
+                      : 'font-medium text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <span className="text-xs font-semibold">{opt.label}</span>
-                  <span className="text-[10px] text-muted-foreground tabular-nums">
-                    {opt.sub}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex size-4 shrink-0 items-center justify-center rounded-full transition-colors',
+                      active
+                        ? 'luma-check-pop bg-primary text-primary-foreground'
+                        : 'border-[1.5px] border-muted-foreground/45 bg-transparent',
+                    )}
+                  >
+                    {active && (
+                      <svg
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        aria-hidden="true"
+                        className="size-2.5"
+                      >
+                        <path
+                          d="M2.5 6.2 4.85 8.55 9.5 3.6"
+                          stroke="currentColor"
+                          strokeWidth={1.8}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
                   </span>
+                  <span>{opt.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
+        {/* Valor total com prefixo R$ */}
         <div className="grid gap-1.5">
-          <Label htmlFor="licensing-launch-amount">Valor total (R$)</Label>
-          <Input
-            id="licensing-launch-amount"
-            inputMode="decimal"
-            value={amountInput}
-            placeholder="Ex.: 2.450,00"
-            onChange={(event) => {
-              setAmountInput(event.currentTarget.value);
-              setError('');
-            }}
-            aria-invalid={Boolean(error)}
-            className="tabular-nums"
-          />
+          <Label
+            htmlFor="licensing-launch-amount"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Valor total
+          </Label>
+          <div className="relative">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-medium text-muted-foreground"
+            >
+              R$
+            </span>
+            <Input
+              id="licensing-launch-amount"
+              inputMode="decimal"
+              value={amountInput}
+              placeholder="0,00"
+              onKeyDown={(event) => {
+                if (
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.altKey ||
+                  event.key.length > 1
+                ) {
+                  return;
+                }
+                if (!/^[\d.,]$/.test(event.key)) {
+                  event.preventDefault();
+                }
+              }}
+              onChange={(event) => {
+                const sanitized = event.currentTarget.value.replace(
+                  /[^\d.,]/g,
+                  '',
+                );
+                setAmountInput(sanitized);
+                setError('');
+              }}
+              aria-invalid={Boolean(error)}
+              className="h-10 pr-3.5 pl-10 tabular-nums"
+            />
+          </div>
         </div>
 
+        {/* Conta financeira e Meio de pagamento */}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="licensing-launch-bank">Conta financeira</Label>
+            <Label
+              htmlFor="licensing-launch-bank"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Conta financeira
+            </Label>
             <CustomSelect
               id="licensing-launch-bank"
               label="Conta financeira"
+              portalToBody
               value={institution}
               options={institutionOptions}
               onChange={setInstitution}
@@ -246,10 +344,16 @@ function LaunchFormBody({
           </div>
 
           <div className="grid gap-1.5">
-            <Label htmlFor="licensing-launch-method">Meio de pagamento</Label>
+            <Label
+              htmlFor="licensing-launch-method"
+              className="text-xs font-medium text-muted-foreground"
+            >
+              Meio de pagamento
+            </Label>
             <CustomSelect
               id="licensing-launch-method"
               label="Meio de pagamento"
+              portalToBody
               disabled={institution === 'dinheiro'}
               value={
                 institution === 'dinheiro'
@@ -262,48 +366,69 @@ function LaunchFormBody({
           </div>
         </div>
 
-        {previewItems.length > 0 && (
-          <div className="luma-panel-enter grid gap-2 rounded-2xl bg-muted/65 p-3.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+        {/* Prévia das parcelas no padrão shadcn base-maia */}
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="surface-band flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="grid size-6 place-items-center rounded-lg bg-primary/10 text-primary">
                 <CalendarBlankIcon
                   size={14}
                   weight="duotone"
                   aria-hidden="true"
-                  className="text-primary"
                 />
-                Prévia dos lançamentos em Despesas
               </span>
-              <span className="font-semibold text-foreground tabular-nums">
-                {formatCurrencyCents(totalCents)}
+              <span className="font-heading text-xs font-semibold text-foreground">
+                Prévia do lançamento
               </span>
             </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              <span key={mode} className="luma-fade-enter">
+                {mode === 'PARCELADO_3X'
+                  ? 'Parcelas em aberto'
+                  : 'Cota única em aberto'}
+              </span>
+              <span
+                key={displayRows.length}
+                className="luma-check-pop inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/12 px-1 text-[10px] leading-none font-semibold text-primary tabular-nums"
+              >
+                {displayRows.length}
+              </span>
+            </span>
+          </div>
 
-            <div className="grid gap-1.5">
-              {previewItems.map((item, index) => (
-                <div
-                  key={item.id}
-                  style={{
-                    animationDelay: `${index * 30}ms`,
-                  }}
-                  className="luma-row-enter flex items-center justify-between rounded-xl bg-card px-3 py-2 text-xs shadow-xs tabular-nums"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-[11px] font-medium text-muted-foreground">
-                      {item.installment}
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {formatDateBr(item.dueDate)}
-                    </span>
-                  </div>
-                  <span className="font-semibold text-foreground">
-                    {formatCurrencyCents(item.amountCents)}
+          <div className="divide-y divide-border/70 text-xs tabular-nums">
+            {displayRows.map((row, index) => (
+              <div
+                key={`${mode}-${row.id}`}
+                style={{ animationDelay: `${index * 30}ms` }}
+                className="luma-row-enter grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-muted/30"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full bg-primary ring-4 ring-primary/15"
+                  />
+                  <span className="font-medium text-foreground">
+                    {row.label}
                   </span>
                 </div>
-              ))}
-            </div>
+                <span className="text-muted-foreground">
+                  {formatDateBr(row.dueDate)}
+                </span>
+                <span
+                  className={cn(
+                    'text-right font-semibold transition-colors duration-150',
+                    totalCents > 0
+                      ? 'text-foreground'
+                      : 'text-muted-foreground/55',
+                  )}
+                >
+                  {formatCurrencyCents(row.amountCents)}
+                </span>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
 
         {error && (
           <p
@@ -315,13 +440,21 @@ function LaunchFormBody({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-border/70 px-6 py-3.5">
-        <Button type="button" variant="outline" onClick={onClose}>
+      {/* Rodapé Fluent 2 */}
+      <div className="surface-band flex items-center justify-end gap-2 border-t border-border px-6 py-3.5">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={onClose}
+          className="active:scale-[0.98]"
+        >
           Cancelar
         </Button>
-        <Button type="submit">
-          <ArrowUpRightIcon size={14} weight="bold" aria-hidden="true" />
-          Lançar em Despesas
+        <Button type="submit" size="sm" className="active:scale-[0.98]">
+          <span key={mode} className="luma-fade-enter">
+            {mode === 'PARCELADO_3X' ? 'Criar 3 parcelas' : 'Criar cota única'}
+          </span>
         </Button>
       </div>
     </form>
@@ -351,9 +484,9 @@ export function LicensingLaunchExpenseDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/25 backdrop-blur-[2px]" />
+        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/15 backdrop-blur-sm" />
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <Dialog.Popup className="luma-dialog-popup w-full max-w-md overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-foreground/5 outline-none">
+          <Dialog.Popup className="luma-dialog-popup w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl outline-none">
             {open && vehicle && schedule && (
               <LaunchFormBody
                 key={`${vehicle.id}-${year}`}

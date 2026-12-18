@@ -154,6 +154,7 @@ export default function SignIn() {
                 className="luma-panel-enter flex items-center gap-2.5 rounded-3xl bg-destructive/10 px-4 py-2.5 text-sm font-medium text-destructive"
               >
                 <WarningCircleIcon
+                  weight="duotone"
                   size={18}
                   aria-hidden="true"
                   className="shrink-0"

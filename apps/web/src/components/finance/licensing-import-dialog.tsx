@@ -161,11 +161,11 @@ export function LicensingImportDialog({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/25 backdrop-blur-[2px]" />
+        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/15 backdrop-blur-sm" />
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <Dialog.Popup
             className={cn(
-              'luma-dialog-popup flex max-h-[88vh] w-full flex-col overflow-hidden rounded-3xl bg-card shadow-xl ring-1 ring-foreground/5 outline-none',
+              'luma-dialog-popup glass-surface flex max-h-[88vh] w-full flex-col overflow-hidden rounded-xl outline-none',
               parsed ? 'max-w-4xl' : 'max-w-lg',
             )}
           >
@@ -179,6 +179,13 @@ export function LicensingImportDialog({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-4">
               <div className="flex min-w-0 items-center gap-2.5">
+                <div className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground">
+                  <UploadSimpleIcon
+                    size={16}
+                    weight="regular"
+                    aria-hidden="true"
+                  />
+                </div>
                 <Dialog.Title className="text-base font-semibold tracking-tight text-foreground">
                   Importar calendário e placas
                 </Dialog.Title>
@@ -205,7 +212,7 @@ export function LicensingImportDialog({
                   >
                     <UploadSimpleIcon
                       size={14}
-                      weight="bold"
+                      weight="regular"
                       aria-hidden="true"
                     />
                     Trocar CSV
@@ -249,7 +256,7 @@ export function LicensingImportDialog({
                       }
                     }}
                     className={cn(
-                      'luma-panel-enter flex cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl px-5 py-8 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                      'luma-panel-enter flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl px-5 py-8 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                       isDragging
                         ? 'bg-primary/10 text-foreground'
                         : 'bg-muted/45 text-muted-foreground hover:bg-muted/65',
@@ -281,7 +288,7 @@ export function LicensingImportDialog({
                     >
                       <UploadSimpleIcon
                         size={14}
-                        weight="bold"
+                        weight="regular"
                         aria-hidden="true"
                       />
                       Selecionar CSV
@@ -321,7 +328,7 @@ export function LicensingImportDialog({
                       >
                         <CalendarBlankIcon
                           size={14}
-                          weight="fill"
+                          weight="duotone"
                           aria-hidden="true"
                         />
                         <span>
@@ -331,7 +338,7 @@ export function LicensingImportDialog({
                         {importCalendar && (
                           <CheckCircleIcon
                             size={14}
-                            weight="fill"
+                            weight="duotone"
                             aria-hidden="true"
                             className="luma-check-pop"
                           />

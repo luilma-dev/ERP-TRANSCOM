@@ -72,7 +72,7 @@ export function ModulePlaceholder() {
         <CardContent>
           <Link href="/">
             <Button variant="outline">
-              <ArrowLeftIcon size={15} aria-hidden="true" />
+              <ArrowLeftIcon weight="regular" size={15} aria-hidden="true" />
               Voltar à Visão geral
             </Button>
           </Link>
@@ -99,7 +99,7 @@ export function ModulePlaceholder() {
         <CardContent>
           <Link href="/">
             <Button variant="outline">
-              <ArrowLeftIcon size={15} aria-hidden="true" />
+              <ArrowLeftIcon weight="regular" size={15} aria-hidden="true" />
               Voltar à Visão geral
             </Button>
           </Link>
@@ -148,8 +148,11 @@ export function ModulePlaceholder() {
             </div>
 
             <div className="grid gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Permissões ativas ({account.permissions.length})
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <span>Permissões ativas</span>
+                <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-muted px-1 text-[10px] leading-none font-semibold text-foreground tabular-nums">
+                  {account.permissions.length}
+                </span>
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {account.permissions.map((perm) => (

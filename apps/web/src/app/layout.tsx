@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/geist';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/figtree';
 import './globals.css';
 
 export const metadata: Metadata = {

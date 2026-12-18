@@ -6,6 +6,7 @@ import {
   ArrowsClockwiseIcon,
   CalendarBlankIcon,
   CheckIcon,
+  ReceiptIcon,
   TrashIcon,
   WarningCircleIcon,
   XIcon,
@@ -63,7 +64,7 @@ export const paymentMethodOptions = [
 ];
 
 const fieldClass =
-  'luma-input h-11 w-full min-w-0 rounded-3xl px-4 text-[15px] text-foreground transition-[color,border-color,background-color] outline-none placeholder:text-muted-foreground/55 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
+  'luma-input h-10 w-full min-w-0 rounded-md px-3.5 text-sm text-foreground transition-[color,border-color,background-color] outline-none placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50';
 
 export function buildPaymentFormLabel(
   institution: PaymentInstitutionKey,
@@ -498,7 +499,7 @@ function DateField({
         onClick={openPicker}
         className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
       >
-        <CalendarBlankIcon size={16} aria-hidden="true" />
+        <CalendarBlankIcon weight="duotone" size={16} aria-hidden="true" />
       </button>
 
       <input
@@ -761,20 +762,25 @@ function ExpenseFormBody({
       noValidate
       className="grid"
     >
-      <div className="flex items-center justify-between px-7 pt-5 pb-1">
-        <Dialog.Title className="text-lg font-semibold tracking-tight text-foreground">
-          {initialExpense ? 'Editar despesa' : 'Nova despesa'}
-        </Dialog.Title>
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 px-6 py-4">
+        <div className="flex items-center gap-2.5">
+          <div className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-foreground">
+            <ReceiptIcon size={16} weight="duotone" aria-hidden="true" />
+          </div>
+          <Dialog.Title className="text-base font-semibold tracking-tight text-foreground">
+            {initialExpense ? 'Editar despesa' : 'Nova despesa'}
+          </Dialog.Title>
+        </div>
 
         <Dialog.Close
           aria-label="Fechar"
           className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-95"
         >
-          <XIcon size={17} weight="bold" aria-hidden="true" />
+          <XIcon size={16} weight="bold" aria-hidden="true" />
         </Dialog.Close>
       </div>
 
-      <div className="grid gap-3.5 px-7 py-3">
+      <div className="grid gap-3.5 px-6 py-4">
         {error && (
           <div
             role="alert"
@@ -862,11 +868,11 @@ function ExpenseFormBody({
             </div>
 
             {isFixed ? (
-              <div className="flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-3xl bg-input/50 px-4">
+              <div className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md bg-muted px-3.5">
                 <span className="status-pill-info inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium">
                   <ArrowsClockwiseIcon
                     size={12}
-                    weight="bold"
+                    weight="regular"
                     aria-hidden="true"
                   />
                   Fixo
@@ -887,7 +893,7 @@ function ExpenseFormBody({
                     input.setSelectionRange(end, end);
                   }
                 }}
-                className="luma-input flex h-11 w-full min-w-0 cursor-text items-center justify-between gap-2 rounded-3xl px-4 transition-[color,border-color,background-color]"
+                className="luma-input flex h-10 w-full min-w-0 cursor-text items-center justify-between gap-2 rounded-md px-3.5 transition-[color,border-color,background-color]"
               >
                 <input
                   ref={installmentRef}
@@ -1009,7 +1015,7 @@ function ExpenseFormBody({
               role="radiogroup"
               aria-label="Situação do pagamento"
               onKeyDown={handleStatusKeyDown}
-              className="grid h-11 grid-cols-2 gap-1 rounded-3xl bg-input/50 p-1"
+              className="grid h-10 grid-cols-2 gap-1 rounded-md bg-muted p-1"
             >
               <button
                 ref={openStatusRef}
@@ -1130,7 +1136,7 @@ function ExpenseFormBody({
                   size="lg"
                   onClick={() => onDelete(initialExpense.id!)}
                 >
-                  <TrashIcon size={15} weight="bold" aria-hidden="true" />
+                  <TrashIcon size={15} weight="regular" aria-hidden="true" />
                   Confirmar exclusão
                 </Button>
                 <Button
@@ -1208,9 +1214,9 @@ export function ExpenseFormDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/25 backdrop-blur-[1px]" />
+        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/15 backdrop-blur-sm" />
         <Dialog.Viewport className="fixed inset-0 z-50 flex overflow-y-auto p-4">
-          <Dialog.Popup className="luma-dialog-popup mx-auto my-auto w-full max-w-3xl rounded-4xl bg-card outline-none">
+          <Dialog.Popup className="luma-dialog-popup glass-surface mx-auto my-auto w-full max-w-3xl rounded-xl outline-none">
             {open && (
               <ExpenseFormBody
                 key={initialExpense?.id ?? 'new'}

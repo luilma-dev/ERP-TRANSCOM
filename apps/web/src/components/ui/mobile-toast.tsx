@@ -1,14 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckIcon, InfoIcon, XIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, InfoIcon, XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export type MobileToastData = {
   id: number;
   message: string;
   tone?: 'success' | 'info';
+  action?: {
+    label: string;
+    icon?: ReactNode;
+    onClick: () => void;
+  };
 };
 
 function MobileToastCard({
@@ -85,32 +90,54 @@ function MobileToastCard({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className={cn(
-        'luma-toast-surface pointer-events-auto flex w-fit max-w-[min(94vw,34rem)] min-w-[min(88vw,20rem)] items-center gap-3 rounded-full bg-card py-2 pr-2.5 pl-2.5 text-card-foreground motion-reduce:animate-none',
+        'luma-popover-shadow pointer-events-auto relative flex w-fit max-w-[min(94vw,34rem)] min-w-[min(88vw,20rem)] items-stretch overflow-hidden rounded-2xl bg-popover text-popover-foreground ring-1 ring-foreground/10 motion-reduce:animate-none',
         closing ? 'luma-toast-exit' : 'luma-toast-enter',
       )}
     >
-      <span
-        className={cn(
-          'luma-toast-icon-pop grid size-7 shrink-0 place-items-center rounded-full motion-reduce:animate-none',
-          isSuccess ? 'status-pill-paid' : 'bg-primary/10 text-primary',
-        )}
-      >
-        {isSuccess ? (
-          <CheckIcon size={15} weight="bold" aria-hidden="true" />
-        ) : (
-          <InfoIcon size={16} weight="duotone" aria-hidden="true" />
-        )}
-      </span>
+      <div className="flex flex-1 items-center gap-3 py-2.5 pr-3.5 pl-3">
+        <span
+          className={cn(
+            'luma-toast-icon-pop grid size-7 shrink-0 place-items-center rounded-full motion-reduce:animate-none',
+            isSuccess
+              ? 'bg-[#1E9E5A]/12 text-[#1E9E5A]'
+              : 'bg-primary/12 text-primary',
+          )}
+        >
+          {isSuccess ? (
+            <CheckCircleIcon size={18} weight="fill" aria-hidden="true" />
+          ) : (
+            <InfoIcon size={18} weight="fill" aria-hidden="true" />
+          )}
+        </span>
 
-      <span className="line-clamp-2 flex-1 text-sm leading-snug font-medium text-foreground">
-        {toast.message}
-      </span>
+        <span className="line-clamp-2 flex-1 text-[13px] leading-snug font-medium text-foreground">
+          {toast.message}
+        </span>
+
+        {toast.action && (
+          <button
+            type="button"
+            onClick={() => {
+              toast.action?.onClick();
+            }}
+            className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-4xl border border-border bg-input/30 px-3 text-xs font-semibold text-foreground transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.97]"
+          >
+            {toast.action.icon}
+            <span>{toast.action.label}</span>
+          </button>
+        )}
+      </div>
+
+      <span
+        aria-hidden="true"
+        className="w-px shrink-0 self-stretch bg-border"
+      />
 
       <button
         type="button"
         onClick={startExit}
         aria-label="Fechar notificação"
-        className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground/75 transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-90"
+        className="flex w-10 shrink-0 cursor-pointer items-center justify-center self-stretch text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground active:bg-muted"
       >
         <XIcon size={14} weight="bold" aria-hidden="true" />
       </button>

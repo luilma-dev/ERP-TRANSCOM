@@ -277,62 +277,64 @@ export function AppShell({
 
   return (
     <ShellContext.Provider value={{ account, setNotifications }}>
-      <div className="flex min-h-dvh w-full bg-background text-foreground">
-        <AppSidebar
-          groups={groups}
-          collapsed={collapsed}
-          hoverExpanded={hoverExpanded}
-          openGroups={openGroups}
-          mobileOpen={mobileOpen}
-          onHoverExpandedChange={setHoverExpanded}
-          onToggleGroup={toggleGroup}
-          onExpandAndOpenGroup={expandAndOpenGroup}
-          onCloseAllGroups={closeAllGroups}
-          onCollapseSidebar={collapseSidebar}
-          onCloseMobile={() => setMobileOpen(false)}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <AppHeader
-            account={account}
+      <div className="glass-shell-bg relative flex min-h-dvh w-full text-foreground">
+        <div className="relative z-10 flex min-w-0 flex-1">
+          <AppSidebar
             groups={groups}
             collapsed={collapsed}
-            notifications={allNotifications}
-            canSeeFinanceNotifications={canSeeFinance}
-            hasDemoNotifications={hasDemoNotifications}
-            onLoadDemoNotifications={handleLoadDemoNotifications}
-            onClearDemoNotifications={handleClearDemoNotifications}
-            theme={theme}
-            onToggleCollapse={toggleCollapse}
-            onOpenMobile={() => setMobileOpen(true)}
-            onToggleTheme={toggleTheme}
+            hoverExpanded={hoverExpanded}
+            openGroups={openGroups}
+            mobileOpen={mobileOpen}
+            onHoverExpandedChange={setHoverExpanded}
+            onToggleGroup={toggleGroup}
+            onExpandAndOpenGroup={expandAndOpenGroup}
+            onCloseAllGroups={closeAllGroups}
+            onCollapseSidebar={collapseSidebar}
+            onCloseMobile={() => setMobileOpen(false)}
           />
 
-          <div className="relative flex flex-1 flex-col overflow-x-hidden">
-            <div
-              className={cn(
-                'flex w-full flex-1 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none',
-                isHoverPeeking &&
-                  'pointer-events-none select-none lg:w-[calc(100%+12.5rem)]',
-              )}
-            >
-              <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-6 p-4 sm:p-6">
-                <div
-                  key={pathname}
-                  className="luma-page-enter flex flex-1 flex-col gap-6"
-                >
-                  {children}
-                </div>
-              </main>
-            </div>
-
-            <div
-              aria-hidden="true"
-              className={cn(
-                'pointer-events-none absolute inset-0 z-10 hidden bg-foreground/5 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none lg:block',
-                isHoverPeeking ? 'opacity-100' : 'opacity-0',
-              )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <AppHeader
+              account={account}
+              groups={groups}
+              collapsed={collapsed}
+              notifications={allNotifications}
+              canSeeFinanceNotifications={canSeeFinance}
+              hasDemoNotifications={hasDemoNotifications}
+              onLoadDemoNotifications={handleLoadDemoNotifications}
+              onClearDemoNotifications={handleClearDemoNotifications}
+              theme={theme}
+              onToggleCollapse={toggleCollapse}
+              onOpenMobile={() => setMobileOpen(true)}
+              onToggleTheme={toggleTheme}
             />
+
+            <div className="relative flex flex-1 flex-col overflow-x-hidden bg-background">
+              <div
+                className={cn(
+                  'flex w-full flex-1 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none',
+                  isHoverPeeking &&
+                    'pointer-events-none select-none lg:w-[calc(100%+12.5rem)]',
+                )}
+              >
+                <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-6 p-4 sm:p-7">
+                  <div
+                    key={pathname}
+                    className="luma-page-enter flex flex-1 flex-col gap-6"
+                  >
+                    {children}
+                  </div>
+                </main>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute inset-0 z-10 hidden bg-foreground/5 backdrop-blur-[2px] transition-opacity duration-200 motion-reduce:transition-none lg:block',
+                  isHoverPeeking ? 'opacity-100' : 'opacity-0',
+                )}
+              />
+            </div>
           </div>
         </div>
       </div>

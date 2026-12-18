@@ -47,8 +47,8 @@ export const navigationGroups: NavGroup[] = [
       {
         href: '/cadastros/veiculos',
         label: 'Veículos',
-        available: false,
-        phaseNote: 'Aba estrutural · ainda não funcional nesta etapa',
+        available: true,
+        phaseNote: 'Cadastro da frota com placa, tipo, cliente e equipe',
         keywords: ['frota', 'placa'],
       },
       {

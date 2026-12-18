@@ -37,6 +37,11 @@ import {
 } from '@/components/ui/custom-select';
 import { StatusChip } from '@/components/ui/status-chip';
 import {
+  decodeImportBuffer,
+  isOfxContent,
+  parseOfxExpenses,
+} from '@/lib/expense-ofx-import';
+import {
   parseExpenseSpreadsheet,
   type ParsedImportRow,
   type ParsedQuinzenaBlock,
@@ -71,7 +76,7 @@ function getPaymentMethodIcon(method: string) {
       return (
         <ArrowsLeftRightIcon
           size={14}
-          weight="duotone"
+          weight="regular"
           className={iconClass}
           aria-hidden="true"
         />
@@ -80,7 +85,7 @@ function getPaymentMethodIcon(method: string) {
       return (
         <ArrowsClockwiseIcon
           size={14}
-          weight="duotone"
+          weight="regular"
           className={iconClass}
           aria-hidden="true"
         />
@@ -124,7 +129,7 @@ const institutionSelectOptions: CustomSelectOption<PaymentInstitutionKey>[] =
         <span className="inline-flex items-center justify-center gap-1.5 leading-none">
           <BankIcon
             size={14}
-            weight="fill"
+            weight="duotone"
             className="shrink-0"
             aria-hidden="true"
           />
@@ -247,11 +252,7 @@ const paymentMethodSelectOptions: CustomSelectOption<string>[] =
 
 async function readSpreadsheetFileText(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
-  const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-  if (utf8.includes('\uFFFD')) {
-    return new TextDecoder('windows-1252').decode(buffer);
-  }
-  return utf8;
+  return decodeImportBuffer(buffer);
 }
 
 export function ExpenseImportDialog({
@@ -261,10 +262,10 @@ export function ExpenseImportDialog({
   onImport,
 }: {
   open: boolean;
-  existingExpenses: Pick<
+  existingExpenses: (Pick<
     ExpenseDraft,
     'dueDate' | 'amountCents' | 'description' | 'installment'
-  >[];
+  > & { details?: string })[];
   onOpenChange: (open: boolean) => void;
   onImport: (drafts: ExpenseDraft[], periodLabel: string) => void;
 }) {
@@ -329,18 +330,27 @@ export function ExpenseImportDialog({
     }
   }
 
+  const isOfxSource =
+    fileName.toLowerCase().endsWith('.ofx') ||
+    blocks.some((b) => b.blockId.startsWith('ofx-'));
+
   function loadSpreadsheetContent(text: string, sourceLabel: string) {
     setError('');
+    const ofx = isOfxContent(text, sourceLabel);
     const yearMatch = /\b(20\d{2})\b/.exec(sourceLabel);
     const yearHint = yearMatch ? Number.parseInt(yearMatch[1], 10) : undefined;
-    const parsed = parseExpenseSpreadsheet(text, existingExpenses, yearHint);
+    const parsed = ofx
+      ? parseOfxExpenses(text, existingExpenses)
+      : parseExpenseSpreadsheet(text, existingExpenses, yearHint);
     if (parsed.length === 0) {
       setFileName('');
       setBlocks([]);
       setSelectedBlockId('');
       setDuplicatePrompt(false);
       setError(
-        'Não encontramos linhas de contas a pagar nesse arquivo. Confira se está no formato CSV separado por vírgula, ponto e vírgula ou tabulação.',
+        ofx
+          ? 'Não encontramos lançamentos nesse extrato OFX. Confira se o arquivo exportado pelo banco possui transações.'
+          : 'Não encontramos linhas de contas a pagar nesse arquivo. Confira se está no formato CSV (.csv, .tsv, .txt) ou extrato bancário (.ofx).',
       );
       return;
     }
@@ -540,7 +550,7 @@ export function ExpenseImportDialog({
   return (
     <Dialog.Root open={open} onOpenChange={handleDialogOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/25 backdrop-blur-[1px]" />
+        <Dialog.Backdrop className="luma-dialog-backdrop fixed inset-0 z-50 bg-foreground/15 backdrop-blur-sm" />
         <Dialog.Viewport className="fixed inset-0 z-50 flex overflow-y-auto p-4">
           <Dialog.Popup
             ref={setPopupEl}
@@ -562,17 +572,17 @@ export function ExpenseImportDialog({
               }
             }}
             className={cn(
-              'luma-dialog-popup relative mx-auto my-auto flex w-full flex-col overflow-hidden rounded-4xl bg-card outline-none',
+              'luma-dialog-popup glass-surface relative mx-auto my-auto flex w-full flex-col overflow-hidden rounded-2xl outline-none',
               selectedBlock && !duplicatePrompt
                 ? 'h-[min(90dvh,780px)] max-w-7xl'
-                : 'max-h-[90dvh] max-w-md',
+                : 'max-h-[90dvh] max-w-xl',
               isDragging && 'ring-2 ring-primary/40',
             )}
           >
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.tsv,.txt"
+              accept=".csv,.tsv,.txt,.ofx"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -580,39 +590,50 @@ export function ExpenseImportDialog({
             {/* Cabeçalho unificado */}
             <div
               className={cn(
-                'flex items-center justify-between gap-3 pt-5 pb-3',
-                selectedBlock && !duplicatePrompt
-                  ? 'border-b border-border/60 px-7'
-                  : 'px-6',
+                'flex items-center justify-between gap-3 px-7 pt-5 pb-4',
+                selectedBlock &&
+                  !duplicatePrompt &&
+                  'border-b border-border/60',
               )}
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
                 <Dialog.Title className="shrink-0 text-lg font-semibold tracking-tight text-foreground">
                   {selectedBlock && duplicatePrompt
                     ? duplicateRows.length === validRows.length
-                      ? 'Planilha já importada'
+                      ? isOfxSource
+                        ? 'Extrato já importado'
+                        : 'Planilha já importada'
                       : 'Despesas já listadas'
-                    : 'Importar planilha'}
+                    : 'Importar despesas'}
                 </Dialog.Title>
                 {fileName && !duplicatePrompt && (
                   <span
                     title={fileName}
                     className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-muted/60 pr-1.5 pl-2.5 text-xs font-medium text-muted-foreground sm:max-w-lg"
                   >
-                    <FileCsvIcon
-                      size={14}
-                      weight="duotone"
-                      aria-hidden="true"
-                      className="shrink-0 text-primary"
-                    />
+                    {isOfxSource ? (
+                      <BankIcon
+                        size={14}
+                        weight="duotone"
+                        aria-hidden="true"
+                        className="shrink-0 text-primary"
+                      />
+                    ) : (
+                      <FileCsvIcon
+                        size={14}
+                        weight="duotone"
+                        aria-hidden="true"
+                        className="shrink-0 text-primary"
+                      />
+                    )}
                     <span className="truncate text-foreground/85">
                       {fileName}
                     </span>
                     <button
                       type="button"
                       onClick={clearSpreadsheet}
-                      aria-label="Remover CSV selecionado"
-                      title="Remover planilha"
+                      aria-label="Remover arquivo selecionado"
+                      title="Remover arquivo"
                       className="grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                     >
                       <XIcon size={10} weight="bold" aria-hidden="true" />
@@ -631,7 +652,7 @@ export function ExpenseImportDialog({
                   >
                     <UploadSimpleIcon
                       size={14}
-                      weight="bold"
+                      weight="regular"
                       aria-hidden="true"
                     />
                     Trocar arquivo
@@ -649,7 +670,7 @@ export function ExpenseImportDialog({
             <div
               className={cn(
                 'flex min-h-0 flex-1 flex-col',
-                selectedBlock && !duplicatePrompt ? 'gap-0' : 'gap-3 px-6 pb-6',
+                selectedBlock && !duplicatePrompt ? 'gap-0' : 'gap-4 px-7 pb-7',
               )}
             >
               {blocks.length === 0 && (
@@ -664,41 +685,42 @@ export function ExpenseImportDialog({
                     }
                   }}
                   className={cn(
-                    'luma-panel-enter flex cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl px-5 py-7 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                    'luma-panel-enter flex cursor-pointer flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border px-8 py-12 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                     isDragging
-                      ? 'bg-primary/10 text-foreground'
+                      ? 'border-primary/50 bg-primary/10 text-foreground'
                       : 'bg-muted/35 text-muted-foreground hover:bg-muted/50',
                   )}
                 >
-                  <div className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+                  <div className="grid size-13 place-items-center rounded-2xl bg-primary/10 text-primary">
                     <FileCsvIcon
-                      size={22}
+                      size={26}
                       weight="duotone"
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-foreground">
-                      Arraste o CSV aqui ou escolha um arquivo
+                  <div className="space-y-1.5">
+                    <p className="font-heading text-base font-semibold text-foreground">
+                      Arraste o CSV ou extrato OFX aqui
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      Datas, valores, parcelas e bancos são lidos para revisão.
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Planilhas (.csv, .tsv, .txt) e extratos bancários (.ofx)
+                      são lidos para revisão.
                     </p>
                   </div>
                   <Button
                     type="button"
-                    size="sm"
+                    size="lg"
                     onClick={(event) => {
                       event.stopPropagation();
                       openFilePicker();
                     }}
                   >
                     <UploadSimpleIcon
-                      size={14}
-                      weight="bold"
+                      size={16}
+                      weight="regular"
                       aria-hidden="true"
                     />
-                    Selecionar CSV
+                    Selecionar arquivo
                   </Button>
                 </div>
               )}
@@ -724,18 +746,27 @@ export function ExpenseImportDialog({
                     title={fileName}
                     className="flex items-center gap-2.5 rounded-xl border border-border/75 bg-muted/30 px-3 py-2.5 text-xs font-medium text-foreground"
                   >
-                    <FileCsvIcon
-                      size={16}
-                      weight="duotone"
-                      aria-hidden="true"
-                      className="shrink-0 text-primary"
-                    />
+                    {isOfxSource ? (
+                      <BankIcon
+                        size={16}
+                        weight="duotone"
+                        aria-hidden="true"
+                        className="shrink-0 text-primary"
+                      />
+                    ) : (
+                      <FileCsvIcon
+                        size={16}
+                        weight="duotone"
+                        aria-hidden="true"
+                        className="shrink-0 text-primary"
+                      />
+                    )}
                     <span className="min-w-0 flex-1 truncate">{fileName}</span>
                     <button
                       type="button"
                       onClick={clearSpreadsheet}
-                      aria-label="Remover CSV selecionado"
-                      title="Remover planilha"
+                      aria-label="Remover arquivo selecionado"
+                      title="Remover arquivo"
                       className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                     >
                       <XIcon size={12} weight="bold" aria-hidden="true" />
@@ -758,7 +789,7 @@ export function ExpenseImportDialog({
                         openFilePicker();
                       }}
                     >
-                      Escolher outro CSV
+                      Escolher outro arquivo
                     </Button>
                     <Button
                       type="button"
@@ -785,8 +816,8 @@ export function ExpenseImportDialog({
                       />
                       <span>
                         {duplicateRows.length === validRows.length
-                          ? `Todas as ${duplicateRows.length} despesas desta planilha já estão listadas e foram desmarcadas para evitar duplicidade.`
-                          : `${duplicateRows.length} de ${validRows.length} despesas desta planilha já estão listadas e foram desmarcadas para evitar duplicidade.`}
+                          ? `Todas as ${duplicateRows.length} despesas deste arquivo já estão listadas e foram desmarcadas para evitar duplicidade.`
+                          : `${duplicateRows.length} de ${validRows.length} despesas deste arquivo já estão listadas e foram desmarcadas para evitar duplicidade.`}
                       </span>
                     </div>
                   )}
@@ -881,7 +912,7 @@ export function ExpenseImportDialog({
                           prefixIcon={
                             <CalendarBlankIcon
                               size={14}
-                              weight="regular"
+                              weight="duotone"
                               aria-hidden="true"
                               className="shrink-0 text-muted-foreground"
                             />
@@ -948,21 +979,21 @@ export function ExpenseImportDialog({
                               {item.kind === 'missing-bank' ? (
                                 <BankIcon
                                   size={14}
-                                  weight="fill"
+                                  weight="duotone"
                                   aria-hidden="true"
                                   className="shrink-0 text-destructive"
                                 />
                               ) : item.kind === 'missing-date' ? (
                                 <CalendarBlankIcon
                                   size={14}
-                                  weight="fill"
+                                  weight="duotone"
                                   aria-hidden="true"
                                   className="shrink-0 text-amber-600"
                                 />
                               ) : (
                                 <WarningCircleIcon
                                   size={14}
-                                  weight="fill"
+                                  weight="duotone"
                                   aria-hidden="true"
                                   className="shrink-0 text-amber-600"
                                 />
@@ -1005,7 +1036,7 @@ export function ExpenseImportDialog({
                             >
                               <EyeSlashIcon
                                 size={14}
-                                weight="fill"
+                                weight="regular"
                                 aria-hidden="true"
                                 className="shrink-0 text-muted-foreground"
                               />
@@ -1033,7 +1064,7 @@ export function ExpenseImportDialog({
                           <span className="inline-flex items-center gap-1.5">
                             <CheckCircleIcon
                               size={14}
-                              weight="fill"
+                              weight="duotone"
                               aria-hidden="true"
                               className="shrink-0 text-emerald-600"
                             />
@@ -1051,7 +1082,7 @@ export function ExpenseImportDialog({
                           <span className="inline-flex items-center gap-1.5">
                             <WarningCircleIcon
                               size={14}
-                              weight="fill"
+                              weight="duotone"
                               aria-hidden="true"
                               className="shrink-0 text-amber-600"
                             />
@@ -1069,7 +1100,7 @@ export function ExpenseImportDialog({
                           <span className="inline-flex items-center gap-1.5">
                             <EyeSlashIcon
                               size={14}
-                              weight="fill"
+                              weight="regular"
                               aria-hidden="true"
                               className="shrink-0 text-muted-foreground"
                             />
